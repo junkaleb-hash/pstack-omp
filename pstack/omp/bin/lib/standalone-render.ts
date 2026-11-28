@@ -19,15 +19,18 @@ export const STANDALONE_GITIGNORE = [
 	"",
 ].join("\n");
 
-/** Relative link rewrites from pstack/omp/README*.md to the standalone repository root. */
+/** Relative link and asset rewrites from pstack/omp/README*.md to the standalone repository root. */
 const ROOT_LINK_REWRITES: ReadonlyArray<readonly [string, string]> = [
 	["](../docs/harness/omp.md)", "](pstack/docs/harness/omp.md)"],
 	["](bin/generate-omp-tree.mjs)", "](pstack/omp/bin/generate-omp-tree.mjs)"],
 	["](../../harness/pstack-omp/", "](harness/pstack-omp/"],
 	["](../LICENSE)", "](pstack/LICENSE)"],
+	["](assets/", "](pstack/omp/assets/"],
+	['src="assets/', 'src="pstack/omp/assets/'],
+	['srcset="assets/', 'srcset="pstack/omp/assets/'],
 ];
 
-/** Rewrite pstack/omp-relative Markdown links so a README placed at repo root resolves cleanly. */
+/** Rewrite pstack/omp-relative Markdown links and HTML asset paths so a README placed at repo root resolves cleanly. */
 export function rewriteRootReadme(content: string): string {
 	let out = content;
 	for (const [from, to] of ROOT_LINK_REWRITES) {
@@ -37,18 +40,27 @@ export function rewriteRootReadme(content: string): string {
 }
 
 /**
- * Verify that every local relative Markdown link in `content` resolves to an existing path inside `rootDir`.
- * Ignores external URLs, mailto links, and same-file `#anchor` links.
+ * Verify that every local relative Markdown link and HTML src/srcset/href target in `content`
+ * resolves to an existing path inside `rootDir`. Ignores external URLs, mailto links, and `#anchor` links.
  */
 export function findBrokenLocalLinks(content: string, rootDir: string, fileRelPath = "README.md"): string[] {
 	const broken: string[] = [];
 	const baseDir = dirname(resolve(rootDir, fileRelPath));
 	const rootReal = resolve(rootDir);
-	// Match standard Markdown links [label](target) while skipping fenced code blocks.
+	// Skip fenced code blocks when scanning for links and HTML assets.
 	const stripped = content.replace(/```[\s\S]*?```/g, "");
-	const linkRe = /\[[^\]]+\]\(([^)\s]+)\)/g;
-	for (const match of stripped.matchAll(linkRe)) {
-		const raw = match[1];
+	const candidates: string[] = [];
+
+	// Capture Markdown link/image destinations, including nested badge links like [![img](url)](local).
+	for (const match of stripped.matchAll(/\]\(([^)\s]+)\)/g)) {
+		candidates.push(match[1]);
+	}
+	// Capture HTML src, srcset, and href attributes inside <picture>, <source>, <img>, and <a>.
+	for (const match of stripped.matchAll(/\b(?:src|srcset|href)="([^"\s]+)"/g)) {
+		candidates.push(match[1]);
+	}
+
+	for (const raw of candidates) {
 		if (
 			raw.startsWith("http://") ||
 			raw.startsWith("https://") ||

@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 270" width="1120" height="270" role="img" aria-label="How pstack-omp bridges upstream cursor/plugins to oh-my-pi">
+  <defs>
+    <marker id="arrow-l" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#78716C"/>
+    </marker>
+    <marker id="arrow-gold-l" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#B45309"/>
+    </marker>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="1119" height="269" rx="14" fill="#FAF8F4" stroke="#E4DFD4" stroke-width="1"/>
+
+  <!-- Column 1: Upstream -->
+  <g transform="translate(28, 30)">
+    <rect x="0" y="0" width="290" height="210" rx="12" fill="#FFFFFF" stroke="#E4DFD4" stroke-width="1"/>
+    <rect x="16" y="16" width="114" height="22" rx="6" fill="#059669" fill-opacity="0.12"/>
+    <text x="26" y="31" fill="#047857" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600">01 · UPSTREAM</text>
+    <text x="16" y="64" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">cursor/plugins</text>
+    <text x="16" y="85" fill="#57534E" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5">Mirrored byte-for-byte (0 edits)</text>
+
+    <rect x="16" y="102" width="258" height="26" rx="6" fill="#F5F3EE"/>
+    <text x="26" y="119" fill="#292524" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5">pstack/skills · playbooks</text>
+
+    <rect x="16" y="135" width="258" height="26" rx="6" fill="#F5F3EE"/>
+    <text x="26" y="152" fill="#292524" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5">cursor-team-kit/skills/deslop</text>
+
+    <rect x="16" y="168" width="258" height="26" rx="6" fill="#F5F3EE"/>
+    <text x="26" y="185" fill="#292524" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11">scripts/generate-pstack-*.mjs</text>
+  </g>
+
+  <!-- Arrow 1 -->
+  <line x1="322" y1="135" x2="380" y2="135" stroke="#78716C" stroke-width="1.8" marker-end="url(#arrow-l)"/>
+  <text x="351" y="124" text-anchor="middle" fill="#57534E" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5">sync</text>
+
+  <!-- Column 2: OMP Adapter -->
+  <g transform="translate(388, 30)">
+    <rect x="0" y="0" width="328" height="210" rx="12" fill="#FFFFFF" stroke="#D99416" stroke-opacity="0.6" stroke-width="1.2"/>
+    <rect x="16" y="16" width="134" height="22" rx="6" fill="#F5B82E" fill-opacity="0.22"/>
+    <text x="26" y="31" fill="#92400E" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600">02 · OMP ADAPTER</text>
+    <text x="16" y="64" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">pstack/omp + omp.md</text>
+    <text x="16" y="85" fill="#57534E" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5">Maps Cursor tools, roles &amp; guardrails</text>
+
+    <rect x="16" y="102" width="296" height="26" rx="6" fill="#FEF7E6"/>
+    <text x="26" y="119" fill="#92400E" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5">omp.md · Cursor → OMP mapping table</text>
+
+    <rect x="16" y="135" width="296" height="26" rx="6" fill="#F5F3EE"/>
+    <text x="26" y="152" fill="#292524" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5">poteto-mode.ts + pstack-policy.ts</text>
+
+    <rect x="16" y="168" width="296" height="26" rx="6" fill="#F5F3EE"/>
+    <text x="26" y="185" fill="#292524" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11">generate-omp-tree.mjs + OMP check</text>
+  </g>
+
+  <!-- Arrow 2 -->
+  <line x1="720" y1="135" x2="778" y2="135" stroke="#B45309" stroke-width="1.8" marker-end="url(#arrow-gold-l)"/>
+  <text x="749" y="124" text-anchor="middle" fill="#B45309" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5">build</text>
+
+  <!-- Column 3: Generated Runtime -->
+  <g transform="translate(786, 30)">
+    <rect x="0" y="0" width="306" height="210" rx="12" fill="#FFFFFF" stroke="#B83B54" stroke-opacity="0.55" stroke-width="1.2"/>
+    <rect x="16" y="16" width="142" height="22" rx="6" fill="#B83B54" fill-opacity="0.12"/>
+    <text x="26" y="31" fill="#9E2A42" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600">03 · RUNTIME TREE</text>
+    <text x="16" y="64" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">harness/pstack-omp</text>
+    <text x="16" y="85" fill="#57534E" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5">Loaded directly in OMP config.yml</text>
+
+    <rect x="16" y="102" width="274" height="26" rx="6" fill="#F5F3EE"/>
+    <text x="26" y="119" fill="#292524" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5">59 skills · /poteto-mode · shortcuts</text>
+
+    <rect x="16" y="135" width="274" height="26" rx="6" fill="#F5F3EE"/>
+    <text x="26" y="152" fill="#292524" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5">21 role agents · per-role models</text>
+
+    <rect x="16" y="168" width="274" height="26" rx="6" fill="#ECFDF5"/>
+    <text x="26" y="185" fill="#047857" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11">pause-list gate · verified git pull</text>
+  </g>
+</svg>

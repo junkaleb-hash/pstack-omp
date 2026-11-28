@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="pstack for OMP — Lauren Tan's pstack engineering workflow natively on oh-my-pi">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B0E14"/>
+      <stop offset="55%" stop-color="#0F131C"/>
+      <stop offset="100%" stop-color="#141118"/>
+    </linearGradient>
+    <radialGradient id="glow-gold" cx="76%" cy="24%" r="48%">
+      <stop offset="0%" stop-color="#F5B82E" stop-opacity="0.14"/>
+      <stop offset="60%" stop-color="#F5B82E" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#F5B82E" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-crimson" cx="14%" cy="88%" r="46%">
+      <stop offset="0%" stop-color="#C9455E" stop-opacity="0.18"/>
+      <stop offset="65%" stop-color="#C9455E" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#C9455E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent-bar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#D95B72"/>
+      <stop offset="50%" stop-color="#F5B82E"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#FFFFFF" fill-opacity="0.055"/>
+    </pattern>
+    <filter id="card-shadow" x="-10%" y="-10%" width="125%" height="130%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+    <clipPath id="canvas-clip">
+      <rect x="0.5" y="0.5" width="1199" height="359" rx="18"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#canvas-clip)">
+    <!-- Canvas backdrop -->
+    <rect x="0" y="0" width="1200" height="360" fill="url(#bg-grad)"/>
+    <rect x="0" y="0" width="1200" height="360" fill="url(#dot-grid)"/>
+    <rect x="0" y="0" width="1200" height="360" fill="url(#glow-gold)"/>
+    <rect x="0" y="0" width="1200" height="360" fill="url(#glow-crimson)"/>
+    <rect x="0" y="0" width="1200" height="3" fill="url(#accent-bar)" opacity="0.85"/>
+
+    <!-- Left column: identity, headline, value proposition, metrics -->
+    <g transform="translate(56, 48)">
+      <!-- Eyebrow pill -->
+      <rect x="0" y="0" width="212" height="28" rx="14" fill="#181D29" stroke="#2D3548" stroke-width="1"/>
+      <circle cx="15" cy="14" r="4" fill="#F5B82E"/>
+      <text x="27" y="18.5" fill="#D1D5DB" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" letter-spacing="0.4">OH-MY-PI HARNESS PORT</text>
+
+      <!-- Headline -->
+      <text x="0" y="88" fill="#F9FAFB" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="54" font-weight="800" letter-spacing="-1.4">pstack <tspan fill="#F5B82E" font-weight="400">for</tspan> OMP</text>
+
+      <!-- Subtitle -->
+      <text x="0" y="130" fill="#B6BFCE" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="400">Lauren Tan's pstack engineering workflow, native on oh-my-pi.</text>
+      <text x="0" y="156" fill="#8B95A7" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="400">Zero upstream edits. Full model freedom across every frontier provider.</text>
+
+      <!-- Metric pills -->
+      <g transform="translate(0, 196)">
+        <rect x="0" y="0" width="144" height="58" rx="11" fill="#131823" stroke="#252D3F" stroke-width="1"/>
+        <text x="16" y="26" fill="#F5B82E" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="20" font-weight="700">59</text>
+        <text x="16" y="45" fill="#9CA3AF" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">Synced Skills</text>
+
+        <rect x="158" y="0" width="144" height="58" rx="11" fill="#131823" stroke="#252D3F" stroke-width="1"/>
+        <text x="174" y="26" fill="#D95B72" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="20" font-weight="700">21</text>
+        <text x="174" y="45" fill="#9CA3AF" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">Role Agents</text>
+
+        <rect x="316" y="0" width="184" height="58" rx="11" fill="#131823" stroke="#252D3F" stroke-width="1"/>
+        <text x="332" y="26" fill="#34D399" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="20" font-weight="700">0 bytes</text>
+        <text x="332" y="45" fill="#9CA3AF" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">Upstream Modified</text>
+      </g>
+    </g>
+
+    <!-- Right column: Tern-inspired terminal preview card -->
+    <g transform="translate(626, 38)" filter="url(#card-shadow)">
+      <rect x="0" y="0" width="522" height="284" rx="14" fill="#121621" stroke="#2B3346" stroke-width="1.2"/>
+      <!-- Window chrome -->
+      <path d="M 14 0 H 508 A 14 14 0 0 1 522 14 V 38 H 0 V 14 A 14 14 0 0 1 14 0 Z" fill="#171C2A"/>
+      <line x1="0" y1="38" x2="522" y2="38" stroke="#252D3F" stroke-width="1"/>
+      <circle cx="20" cy="19" r="5" fill="#D95B72" fill-opacity="0.85"/>
+      <circle cx="36" cy="19" r="5" fill="#F5B82E" fill-opacity="0.85"/>
+      <circle cx="52" cy="19" r="5" fill="#34D399" fill-opacity="0.85"/>
+      <text x="261" y="23" text-anchor="middle" fill="#8E98AB" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5">omp --poteto · pstack-omp</text>
+
+      <!-- Terminal prompt line -->
+      <g transform="translate(22, 66)" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5">
+        <text x="0" y="0" fill="#F5B82E" font-weight="700">❯</text>
+        <text x="16" y="0" fill="#F3F4F6">/poteto-mode <tspan fill="#9CA3AF">repro scroll drift, fix, verify</tspan></text>
+
+        <!-- Role dispatch rows -->
+        <text x="0" y="32" fill="#6B7280" font-size="11">ROLE DISPATCH · MIX ANY PROVIDER</text>
+
+        <rect x="0" y="44" width="478" height="32" rx="7" fill="#181E2E" stroke="#252F45" stroke-width="1"/>
+        <circle cx="14" cy="60" r="3.5" fill="#F5B82E"/>
+        <text x="26" y="64" fill="#E5E7EB" font-size="12">poteto-bug-fix</text>
+        <text x="464" y="64" text-anchor="end" fill="#F5B82E" font-size="11.5">claude-opus-5-5 : xhigh</text>
+
+        <rect x="0" y="84" width="478" height="32" rx="7" fill="#181E2E" stroke="#252F45" stroke-width="1"/>
+        <circle cx="14" cy="100" r="3.5" fill="#D95B72"/>
+        <text x="26" y="104" fill="#E5E7EB" font-size="12">poteto-independent-reviewer</text>
+        <text x="464" y="104" text-anchor="end" fill="#D95B72" font-size="11.5">gpt-6 / codex · async</text>
+
+        <rect x="0" y="124" width="478" height="32" rx="7" fill="#181E2E" stroke="#252F45" stroke-width="1"/>
+        <circle cx="14" cy="140" r="3.5" fill="#60A5FA"/>
+        <text x="26" y="144" fill="#E5E7EB" font-size="12">poteto-reviewer-gemini</text>
+        <text x="464" y="144" text-anchor="end" fill="#60A5FA" font-size="11.5">gemini-4-neon · panel</text>
+      </g>
+
+      <!-- Status bar -->
+      <line x1="0" y1="248" x2="522" y2="248" stroke="#252D3F" stroke-width="1"/>
+      <rect x="16" y="256" width="96" height="20" rx="5" fill="#F5B82E" fill-opacity="0.16" stroke="#F5B82E" stroke-opacity="0.45" stroke-width="1"/>
+      <text x="64" y="270" text-anchor="middle" fill="#F5B82E" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600">poteto-mode</text>
+      <text x="126" y="270" fill="#8B95A7" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11">pause-list gate: armed</text>
+      <text x="506" y="270" text-anchor="end" fill="#34D399" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11">● verified</text>
+    </g>
+
+    <!-- Outer border -->
+    <rect x="0.5" y="0.5" width="1199" height="359" rx="18" fill="none" stroke="#262E3F" stroke-width="1"/>
+  </g>
+</svg>

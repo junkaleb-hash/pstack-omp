@@ -27,6 +27,7 @@ describe("standalone-render", () => {
 		const sample = [
 			"See [adapter](../docs/harness/omp.md), [gen](bin/generate-omp-tree.mjs),",
 			"[handbook](../../harness/pstack-omp/README.md), and [upstream](../LICENSE) + [own](LICENSE).",
+			'<picture><source srcset="assets/hero-dark.svg"><img src="assets/hero-light.svg"></picture>',
 		].join("\n");
 		const out = rewriteRootReadme(sample);
 		expect(out).toContain("](pstack/docs/harness/omp.md)");
@@ -34,14 +35,20 @@ describe("standalone-render", () => {
 		expect(out).toContain("](harness/pstack-omp/README.md)");
 		expect(out).toContain("](pstack/LICENSE)");
 		expect(out).toContain("](LICENSE)");
+		expect(out).toContain('srcset="pstack/omp/assets/hero-dark.svg"');
+		expect(out).toContain('src="pstack/omp/assets/hero-light.svg"');
 	});
 
-	test("detects broken local links while ignoring URLs and code fences", () => {
+	test("detects broken local Markdown links and HTML asset paths while ignoring URLs and code fences", () => {
 		const dir = mkdtempSync(join(tmpdir(), "pstack-links-"));
 		try {
 			writeFileSync(join(dir, "exists.md"), "ok\n");
+			writeFileSync(join(dir, "ok.svg"), "<svg/>");
 			const md = [
 				"[ok](exists.md#sec)",
+				"[![badge](https://img.shields.io/badge/ok-000)](exists.md)",
+				"[![bad-badge](https://img.shields.io/badge/bad-000)](missing-badge.md)",
+				'<img src="ok.svg"><source srcset="missing.svg">',
 				"[web](https://example.com/nope)",
 				"[anchor](#local-heading)",
 				"```md",
@@ -49,7 +56,7 @@ describe("standalone-render", () => {
 				"```",
 				"[bad](missing.md)",
 			].join("\n");
-			expect(findBrokenLocalLinks(md, dir)).toEqual(["missing.md"]);
+			expect(findBrokenLocalLinks(md, dir)).toEqual(["missing-badge.md", "missing.md", "missing.svg"]);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
