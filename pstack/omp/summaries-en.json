@@ -1,0 +1,44 @@
+{
+  "agents": {
+    "poteto-agent": "Upstream poteto-agent: general coding helper for /poteto-mode when a task fits no specific role; reads poteto-mode before starting.",
+    "poteto-task": "Upstream unroled generalPurpose worker with read and write access.",
+    "poteto-readonly": "Upstream unroled read-only worker (generalPurpose + readonly) for small checks, comparisons, and fact lookups. Use poteto-independent-reviewer for full diff or branch reviews.",
+    "poteto-feature": "Upstream \"feature, refactoring\" role: builds features, changes behavior, and refactors per the Feature/Refactoring playbooks.",
+    "poteto-bug-fix": "Upstream \"bug-fix\" role: reproduces failures, traces root causes, and fixes bugs per the Bug fix playbook.",
+    "poteto-perf-issue": "Upstream \"perf-issue\" role: profiles, identifies bottlenecks, and fixes performance issues per the Perf issue playbook.",
+    "poteto-hillclimb": "Upstream \"hillclimb\" role: iterates against a target metric and keeps the best verified result.",
+    "poteto-judgment": "Upstream \"judgment and prose\" role: handles judgment calls, design notes, docs, and PR descriptions.",
+    "poteto-explorer": "OMP read-only code-exploration seat for manual /skill:how, /skill:pstack-teach (which calls how), and poteto-grill research (poteto-mode stopped auto-routing to how in 0.15.41, and why spawns no subagent). Separate model slot from poteto-readonly and poteto-independent-reviewer.",
+    "poteto-runner-claude": "Upstream \"arena runners\" Claude seat: builds an independent candidate in /arena.",
+    "poteto-runner-gpt": "Upstream \"arena runners\" GPT seat: builds an independent candidate in /arena.",
+    "poteto-runner-gemini": "Upstream \"arena runners\" Gemini seat: builds an independent candidate in /arena.",
+    "poteto-reviewer-claude": "Upstream \"interrogate reviewers, arena cross-judge pool\" Claude seat: adversarial review in /interrogate and cross-vendor judge in /arena. Read-only.",
+    "poteto-reviewer-gpt": "Upstream \"interrogate reviewers, arena cross-judge pool\" GPT seat: adversarial review in /interrogate and cross-vendor judge in /arena. Read-only.",
+    "poteto-reviewer-gemini": "Upstream \"interrogate reviewers, arena cross-judge pool\" Gemini seat: adversarial review in /interrogate and cross-vendor judge in /arena. Read-only.",
+    "poteto-swarm-worker": "Upstream \"swarm workers\" role: parallel fan-out worker for /swarm and verification spawns in /poteto-mode.",
+    "comment-sicko": "Upstream Comment Sicko: comment auditor spawned by /no-comments to flag noisy comments and roundabout code.",
+    "poteto-escalation": "OMP first escalation seat under pstack's failure-gated escalation rule: takes over after two failed runs by the step's owning agent and a premise check. Can edit code.",
+    "poteto-fable": "Upstream \"Fable 5.2 exception\" escalation seat: takes over after two failed poteto-escalation runs, or immediately when the user names Fable for the task. Can edit code.",
+    "poteto-grill-critic": "OMP drift-critic seat for poteto-grill: checks the finished execution brief against the user's verbatim words for dropped requirements, scope drift, or contradictions. Read-only.",
+    "poteto-independent-reviewer": "OMP async independent review seat standing in for Cursor's Bugbot: runs in the background without blocking uncoupled todo steps (anchored to an explicit commit range so parallel work stays clean), pausing only before tightly coupled steps or final merge/PR/handoff. When structured results (correct/incorrect + P0–P3 findings) arrive, confirmed issues spawn a fresh fix delegate. Read-only."
+  },
+  "groupTitles": [
+    "Entry & Setup",
+    "Understanding Code & Context",
+    "Thinking Before Coding",
+    "Multi-Model Collaboration",
+    "Coding, Testing & Verification",
+    "Writing & Communication",
+    "Retrospectives & Continuous Improvement",
+    "Principles (auto-applied in poteto-mode, or invoke directly)"
+  ],
+  "skillOverrides": {
+    "setup-pstack": "Detect available models via `omp models` and configure all 18 role agents in `task.agentModelOverrides` (the `/agents` settings in `config.yml`).",
+    "how": "Explain how code works: subsystem architecture, runtime flow, and placement/layering via one read-only subagent. Manual only (`poteto-mode` stopped auto-routing to `how` in 0.15.41; still used by `pstack-teach` and optionally `poteto-grill`). Use `why` for motivation.",
+    "poteto-grill": "Bundled extension (not upstream pstack). Clarifies a rough idea through five modules (Goal, Done criteria, Evidence, Clues, Constraints), checks for drift with `poteto-grill-critic`, and writes a ready-to-run execution brief for `/poteto-mode`.",
+    "spec-to-poteto": "Bundled extension (not upstream pstack; requires Tern). Launches a confirmed brief in an isolated git worktree and Tern tab running `/poteto-mode`, attaches a zero-token watchdog, and handles automatic recycle, merge, cleanup, and reopen.",
+    "tdd": "Write a failing test first, then fix. Renamed to `/skill:pstack-tdd` in OMP so Matt Pocock's `tdd` keeps the bare name.",
+    "teach": "Explain a body of work plainly by running `how` and `why` and weaving both into one explanation. Renamed to `/skill:pstack-teach` in OMP so Matt Pocock's `teach` keeps the bare name.",
+    "typescript-best-practices": "TypeScript conventions. Auto-loaded for `.ts`/`.tsx` in Cursor; invoke explicitly in OMP."
+  }
+}

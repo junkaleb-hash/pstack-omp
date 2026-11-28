@@ -1,0 +1,7 @@
+#!/bin/bash
+# Verify a synced pstack worktree, fast-forward the everyday omp branch, and push the standalone public repo.
+set -euo pipefail
+export PATH="$HOME/.bun/bin:$HOME/Library/Application Support/Tern/omp/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+script="$(/usr/bin/python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$0")"
+dir="$(dirname "$script")"
+exec bun "$dir/lib/finalize-pstack-sync.ts" "$@"

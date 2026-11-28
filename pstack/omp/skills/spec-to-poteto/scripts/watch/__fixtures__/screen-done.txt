@@ -1,0 +1,8 @@
+  The refactor is done. I verified every D with its E, and I wrote
+  "Waiting for your answer" only as an example in this prose.
+
+  Running the checks again would be redundant.
+
+  42s · 18.3k tok · $0.1234 this turn
+
+> 

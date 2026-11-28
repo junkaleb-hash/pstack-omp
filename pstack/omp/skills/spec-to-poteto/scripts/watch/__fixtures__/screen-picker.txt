@@ -1,0 +1,6 @@
+  Select a model
+
+  ❯ model-a
+    model-b
+
+  ↑/↓ to move · Enter to select · Esc to cancel

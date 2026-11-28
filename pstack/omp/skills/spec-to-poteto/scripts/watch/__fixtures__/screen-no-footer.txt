@@ -1,0 +1,5 @@
+  Here is some reply text that finished but the footer scrolled away.
+  More text.
+  Even more text.
+  And more.
+  Last line.

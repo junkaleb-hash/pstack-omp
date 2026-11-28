@@ -1,0 +1,4 @@
+  Reading the spec and planning the edits.
+
+  Working…
+  ● bash   bun test

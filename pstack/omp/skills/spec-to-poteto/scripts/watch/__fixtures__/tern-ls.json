@@ -1,0 +1,35 @@
+{
+  "sessions": [
+    {
+      "id": 1,
+      "name": "main",
+      "shown": true,
+      "tabs": [
+        {
+          "id": 1,
+          "number": 1,
+          "name": "main",
+          "shown": true,
+          "zoomed": false,
+          "blocks": [
+            { "id": 10, "title": "omp", "cwd": "/work/demo", "program": "omp", "args": [], "command": null, "exited": null, "keep_open": false, "focused": true, "live": true }
+          ],
+          "splits": { "Leaf": 10 }
+        },
+        {
+          "id": 2,
+          "number": 2,
+          "name": "worker",
+          "shown": false,
+          "zoomed": false,
+          "blocks": [
+            { "id": 12, "title": "omp", "cwd": "/work/demo/worktrees/feat", "program": "zsh", "args": [], "command": null, "exited": null, "keep_open": false, "focused": false, "live": true },
+            { "id": 13, "title": "done", "cwd": "/work/demo/worktrees/old", "program": "zsh", "args": [], "command": null, "exited": 0, "keep_open": true, "focused": false, "live": false }
+          ],
+          "splits": { "Leaf": 12 }
+        }
+      ]
+    }
+  ],
+  "detached": []
+}

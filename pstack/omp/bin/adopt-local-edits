@@ -1,0 +1,164 @@
+#!/usr/bin/python3
+"""adopt-local-edits：把日常目录里没提交的 OMP 改动收下来提交，免得自动更新天天跳过。
+
+  adopt-local-edits [--repo 目录]
+
+只收 OMP 自己的路径：pstack/omp/、适配说明 pstack/docs/harness/omp.md、生成的 harness/pstack-omp/。
+改在生成目录里、有对应源文件的（自己加的技能、扩展、代理、适配说明），把同一处改动搬到源文件上；
+然后在临时工作树里重新生成、跑 content 检查，生成结果和日常目录里正在用的文件逐个对上，才提交并把日常分支挪到这个提交。
+上游文件被改、生成目录里的改动找不到源文件、搬不过去、或者重新生成会丢掉它，一律不提交，打印原因、非零退出，日常目录不动。
+什么都没改：不打印，退出 0。收下了：打印一行收下的文件，退出 0。
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+GENERATED = "harness/pstack-omp/"
+ADAPTER = "pstack/docs/harness/omp.md"
+
+
+def owned(path: str) -> bool:
+    return path.startswith("pstack/omp/") or path == ADAPTER or path.startswith(GENERATED)
+
+
+def git(repo: Path, *args: str, check: bool = True, stdin: bytes | None = None) -> bytes:
+    p = subprocess.run(["git", "-C", str(repo), *args], input=stdin, capture_output=True)
+    if check and p.returncode != 0:
+        raise SystemExit(f"git {' '.join(args)} 失败：{p.stderr.decode(errors='replace').strip()[-300:]}")
+    return p.stdout
+
+
+def dirty_paths(repo: Path) -> list[str]:
+    out = git(repo, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames").decode()
+    return sorted({entry[3:] for entry in out.split("\0") if entry})
+
+
+def read(root: Path, path: str) -> bytes | None:
+    f = root / path
+    return f.read_bytes() if f.is_file() else None
+
+
+def snapshot(repo: Path, paths: list[str]) -> str:
+    h = hashlib.sha256()
+    for path in paths:
+        h.update(path.encode() + b"\0" + (read(repo, path) or b"<deleted>") + b"\0")
+    return h.hexdigest()
+
+
+def source_of(repo: Path, path: str) -> str | None:
+    """The hand-written file a generated path is built from, when the generator copies it nearly verbatim."""
+    rest = path[len(GENERATED):]
+    if rest == "docs/harness/omp.md":
+        return ADAPTER
+    for prefix in ("skills/", "agents/", "extensions/"):
+        if rest.startswith(prefix) and (repo / "pstack/omp" / prefix / rest[len(prefix):].split("/")[0]).exists():
+            return f"pstack/omp/{rest}"
+    return None
+
+
+def applies(tmp: Path, patch: bytes, *flags: str) -> bool:
+    return subprocess.run(["git", "-C", str(tmp), "apply", "--check", *flags, "-"], input=patch, capture_output=True).returncode == 0
+
+
+def carry(repo: Path, tmp: Path, gen: str, src: str) -> str | None:
+    """Move the edit made to generated file `gen` onto `src` in the temp tree. Returns a problem, or None."""
+    if git(repo, "ls-files", "--", gen).strip():
+        patch = git(repo, "diff", "--no-renames", "--binary", "HEAD", "--", gen)
+    else:
+        patch = git(repo, "diff", "--no-index", "--binary", "/dev/null", gen, check=False)
+    patch = patch.replace(f"a/{gen}".encode(), f"a/{src}".encode()).replace(f"b/{gen}".encode(), f"b/{src}".encode())
+    if applies(tmp, patch):
+        git(tmp, "apply", "-", stdin=patch)
+        return None
+    if applies(tmp, patch, "--reverse"):
+        return None
+    return f"{gen} 的改动搬不到 {src}"
+
+
+def adopt(repo: Path, tmp: Path, paths: list[str], before: str) -> tuple[int, str]:
+    generated = [p for p in paths if p.startswith(GENERATED)]
+    for path in paths:
+        if path in generated:
+            continue
+        data = read(repo, path)
+        target = tmp / path
+        if data is None:
+            target.unlink(missing_ok=True)
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+
+    problems = [p for gen in generated if (src := source_of(repo, gen)) and (p := carry(repo, tmp, gen, src))]
+    if problems:
+        return 1, "；".join(problems)
+
+    node = shutil.which("node") or "node"
+    gen_run = subprocess.run([node, "pstack/omp/bin/generate-omp-tree.mjs"], cwd=tmp, capture_output=True, text=True)
+    if gen_run.returncode != 0:
+        return 1, "重新生成失败：" + (gen_run.stdout + gen_run.stderr).strip()[-300:]
+    lost = [p for p in generated if read(tmp, p) != read(repo, p)]
+    if lost:
+        return 1, ("这些改动改在生成目录里，没有对应的源文件或和源文件对不上，重新生成会丢：" + " ".join(lost)
+                   + f"（改源文件 pstack/omp/ 或 {ADAPTER}，再跑生成脚本）")
+
+    git(tmp, "add", "-A", "--", "pstack/omp", ADAPTER, "harness/pstack-omp")
+    changed = git(tmp, "diff", "--cached", "--name-only", "--no-renames").decode().split()
+    if not changed:
+        return 1, "改动和已提交的内容一样，没什么可收"
+    git(tmp, "commit", "--quiet", "-m", "omp: 收下日常目录里没提交的改动（update-pstack 自动提交）\n\n" + "\n".join(changed) + "\n")
+    check = subprocess.run(["/usr/bin/python3", "pstack/omp/bin/pstack-check", "content", "--repo", str(tmp), "--no-fetch"],
+                           cwd=tmp, capture_output=True, text=True)
+    if check.returncode != 0:
+        return 1, "收下后 content 检查不过：" + " ".join(check.stdout.strip().split("\n")[-3:])
+    commit = git(tmp, "rev-parse", "HEAD").decode().strip()
+
+    if dirty_paths(repo) != paths or snapshot(repo, paths) != before:
+        return 1, "收改动期间又有改动，这次不收"
+    for path in changed:
+        data = read(tmp, path)
+        if data is None:
+            (repo / path).unlink(missing_ok=True)
+        elif read(repo, path) != data:
+            (repo / path).parent.mkdir(parents=True, exist_ok=True)
+            (repo / path).write_bytes(data)
+    git(repo, "reset", "--quiet", "--soft", commit)
+    git(repo, "reset", "--quiet")
+    left = dirty_paths(repo)
+    if left:
+        return 1, f"已提交 {commit[:7]}，但还剩没提交的：" + " ".join(left)
+    return 0, f"收下了没提交的改动（{commit[:7]}）：" + " ".join(changed)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--repo", default=str(Path(__file__).resolve().parents[3]))
+    repo = Path(parser.parse_args().repo).resolve()
+
+    paths = dirty_paths(repo)
+    if not paths:
+        return 0
+    outside = [p for p in paths if not owned(p)]
+    if outside:
+        print("OMP 以外的文件有改动（上游文件不能改）：" + " ".join(outside))
+        return 1
+
+    work = Path(tempfile.mkdtemp(prefix="pstack-adopt."))
+    tmp = work / "tree"
+    git(repo, "worktree", "add", "--quiet", "--detach", str(tmp), "HEAD")
+    try:
+        code, message = adopt(repo, tmp, paths, snapshot(repo, paths))
+    finally:
+        git(repo, "worktree", "remove", "--force", str(tmp), check=False)
+        shutil.rmtree(work, ignore_errors=True)
+    print(message)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

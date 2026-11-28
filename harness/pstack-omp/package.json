@@ -1,0 +1,10 @@
+{
+  "name": "pstack-omp",
+  "private": true,
+  "version": "0.15.48",
+  "omp": {
+    "extensions": [
+      "./extensions/poteto-mode.ts"
+    ]
+  }
+}

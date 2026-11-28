@@ -1,0 +1,13 @@
+---
+name: principle-sequence-verifiable-units
+description: "多步的活（批量修改、迁移、一串相似的编辑）以及提交和 PR 的排法都适用：拆成每步结束都能验证的小单元，验完一步再做下一步，交付顺序本身就能向审阅者证明它对。"
+disable-model-invocation: true
+---
+
+# Sequence work into verifiable units
+
+Order work as small units that each end in a state you can check, and do not advance until the current one is green.
+
+In a sweep, migration, or run of similar edits, each unit is a bracket: known-good state, one change, run the check, proceed. Run the per-unit check even when a tool does the edits.
+
+Deliver in the order that proves the work: the failing test first, then the fix. The subtraction before the reshape. The baseline before the treatment. Each commit lands on its own.

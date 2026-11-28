@@ -1,0 +1,261 @@
+#!/bin/bash
+# Run once a day (for example by a launchd job) to keep the pstack that everyday OMP loads in step with upstream.
+# The target is the checkout this script lives in (realpath, so launchd's call through the ~/.omp/agent/pstack-pure symlink lands on the
+# real checkout); PSTACK_REPO overrides it. Its omp branch is upstream cursor/plugins main plus two OMP-only parts: pstack/omp (generator,
+# extension, the user's own skills, checks) and the adapter pstack/docs/harness/omp.md. Upstream files stay byte-for-byte, so this
+# merges instead of fast-forwarding. Everyday OMP loads the generated harness/pstack-omp.
+# Merging and verification run in a temporary worktree and never touch the everyday checkout: a merge conflict, a failed generation,
+# an incomplete OMP load, or any other failed step drops the temporary worktree and notifies a person.
+# After verification it fast-forwards to the verified merge commit only if the everyday branch still sits on its original commit with
+# a clean working tree, so running sessions only ever read verified files.
+# After the merge it regenerates harness/pstack-omp and publishes it with the merge. When an upstream skill uses a Cursor name the
+# adapter does not map, the generator fails and nothing is published.
+# New upstream skills must join skills.includeSkills or everyday OMP cannot see them: an overlay carries them during verification,
+# and they go into the config after publishing. If writing the allowlist fails after publishing, the publish is NOT rolled back (the
+# verified files are already in use); the notice says the new skills are not in the allowlist yet.
+# The default profile is verified and written, and every omp call here names it with --profile=default: that ignores an OMP_PROFILE or
+# PI_CODING_AGENT_DIR inherited when a named-profile session runs this script by hand, which would otherwise read and write that profile.
+# New upstream role lines, retired role lines the adapter still maps, and role agents with no model in /agents only notify. The
+# agents check runs for the default profile and every other profile with its own config (omp-profiles); the notice names the profile.
+# Other profiles are never written; a profile with its own includeSkills that misses skills is only reported, by its effective value.
+# Config reads and writes all go through omp config get/set: OMP parses, and on write it locks, replaces atomically, and keeps the rest.
+# The verification run also fails on extension load errors of the new tree (OMP logs them on stderr and carries on).
+# For tests, PSTACK_REPO and PSTACK_BRANCH point at a copy's worktree and branch, PSTACK_PROFILES=default limits the profiles read, and
+# PI_CODING_AGENT_DIR points the default profile at a config copy. PSTACK_NOTIFY=0 turns notifications off.
+set -uo pipefail
+export PATH="$HOME/Library/Application Support/Tern/omp/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+# Drop the profile selection a named-profile session leaves in the environment (every omp call below also names its profile).
+unset OMP_PROFILE PI_PROFILE
+case "${PI_CODING_AGENT_DIR:-}" in "$HOME/.omp/profiles/"*) unset PI_CODING_AGENT_DIR ;; esac
+
+script="$(/usr/bin/python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$0")" || exit 1
+REPO="${PSTACK_REPO:-$(cd "$(dirname "$script")/../../.." && pwd -P)}" || exit 1
+
+BRANCH="${PSTACK_BRANCH:-omp}"
+work="$(mktemp -d /tmp/pstack-update.XXXXXX)" || exit 1
+tree="$work/tree"
+cleanup() {
+	[ ! -d "$tree" ] || git -C "$REPO" worktree remove --force "$tree" >/dev/null 2>&1
+	rm -rf "$work"
+}
+trap cleanup EXIT
+
+notify() {
+	local message="${1//\"/}"
+	echo "$message"
+	[ "${PSTACK_NOTIFY:-1}" = 1 ] && osascript -e "display notification \"$message\" with title \"pstack 自动更新\"" >/dev/null 2>&1
+	return 0
+}
+fail() { notify "$1"; exit 1; }
+version() { sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$1/pstack/.cursor-plugin/plugin.json" | head -1; }
+# omp runs in the temporary directory so project config stays out. Prints the setting's value as JSON, or [] when unset.
+# The optional second argument names a profile and defaults to default; the flag is always passed (see the header).
+setting() {
+	(cd "$work" && omp "--profile=${2:-default}" config get "$1" --json) | /usr/bin/python3 -c 'import json, sys; print(json.dumps(json.load(sys.stdin).get("value") or []))'
+}
+
+# One Python helper does four jobs: plan finds the skills missing from the allowlist and writes the overlay, check verifies the
+# commands OMP lists and the stderr of that run (non-zero exit on failure), extend appends new skills to the current allowlist, and
+# roles lists the role lines the adapter's Models table lacks, the retired role lines it still maps, and per profile the role agents
+# with no model in /agents and (other profiles only) the new skills their own effective allowlist misses.
+helper() {
+	/usr/bin/python3 - "$@" <<'EOF'
+import fnmatch, json, os, re, sys
+
+def skill_names(skills_dir):
+    # A directory is either a skills root (one skill per subdirectory) or a skill itself with its own SKILL.md, like cursor-team-kit's deslop.
+    single = os.path.isfile(os.path.join(skills_dir, "SKILL.md"))
+    entries = [skills_dir] if single else [os.path.join(skills_dir, e) for e in sorted(os.listdir(skills_dir))]
+    names = []
+    for entry in entries:
+        path = os.path.join(entry, "SKILL.md")
+        if not os.path.isfile(path):
+            continue
+        front = re.match(r"---\n(.*?)\n---\n", open(path, encoding="utf-8").read(), re.S)
+        name = front and re.search(r"^name:\s*[\"']?(.+?)[\"']?\s*$", front.group(1), re.M)
+        names.append(name.group(1) if name else os.path.basename(entry))
+    return names
+
+def matches(name, patterns):
+    return any(fnmatch.fnmatchcase(name, p) for p in patterns)
+
+cmd, args = sys.argv[1], sys.argv[2:]
+
+def under(path, root):
+    path = os.path.realpath(os.path.expanduser(path))
+    return path == root or path.startswith(root + "/")
+
+if cmd == "plan":
+    include, ignored, dirs, extensions = (json.loads(a) for a in args[:4])
+    skills_dirs, repo, tree, work = args[4:]
+    repo = os.path.realpath(repo)
+    # Verifying a tree the config does not load would pass for the wrong reason.
+    if not any(under(p, repo) for p in extensions):
+        sys.exit(f"日常配置的 extensions 没有指向 {repo}")
+    all_names = [n for d in skills_dirs.split(":") for n in skill_names(d)]
+    wanted = [n for n in all_names if not matches(n, ignored)]
+    missing = [n for n in wanted if include and not matches(n, include)]
+    def swap(path):
+        # Paths into the target checkout (named by symlink or by realpath) move to the same place in the temporary tree.
+        return tree + os.path.realpath(os.path.expanduser(path))[len(repo):] if under(path, repo) else os.path.expanduser(path)
+    layer = {"skills": {"customDirectories": [swap(p) for p in dirs]}, "extensions": [swap(p) for p in extensions]}
+    if include:
+        layer["skills"]["includeSkills"] = include + missing
+    with open(os.path.join(work, "overlay.yml"), "w", encoding="utf-8") as f:
+        json.dump(layer, f, indent=1)
+    with open(os.path.join(work, "wanted"), "w", encoding="utf-8") as f:
+        f.write("\n".join(wanted))
+    with open(os.path.join(work, "wanted-all"), "w", encoding="utf-8") as f:
+        f.write("\n".join(all_names))
+    print(" ".join(missing))
+elif cmd == "check":
+    wanted_file, rpc_file, err_file, tree = args
+    commands = None
+    for line in open(rpc_file, encoding="utf-8"):
+        try:
+            frame = json.loads(line)
+        except ValueError:
+            continue
+        if frame.get("id") == "c" and frame.get("success"):
+            commands = {c["name"] for c in frame["data"]["commands"]}
+    if commands is None:
+        sys.exit("OMP 没有回答 get_available_commands")
+    problems = [f"skill:{n}" for n in open(wanted_file, encoding="utf-8").read().split("\n") if n and f"skill:{n}" not in commands]
+    problems += sorted(c for c in commands if c.startswith("skill:pstack/"))
+    if "poteto-mode" not in commands:
+        problems.append("/poteto-mode")
+    # OMP logs an extension that fails to load on stderr and carries on; only the new tree's own extensions count.
+    roots = {tree, os.path.realpath(tree)}
+    for line in open(err_file, encoding="utf-8", errors="replace"):
+        if re.match(r"Failed to (load|bind) extension", line) and any(r in line for r in roots):
+            problems.append("扩展加载出错：" + line.strip()[:200])
+    if problems:
+        sys.exit(" ".join(problems))
+elif cmd == "extend":
+    current = json.loads(args[0])
+    print(json.dumps(current + [n for n in args[1:] if n not in current]))
+elif cmd == "roles":
+    setup_md, tools_md, all_file, before, repo, *profiles = args
+    repo = os.path.realpath(repo)
+    shape = re.search(r"Shape:\n\n```\n---\n.*?\n---\n(.*?)```", open(setup_md, encoding="utf-8").read(), re.S)
+    if not shape:
+        sys.exit("setup-pstack 的规则样例格式变了")
+    tools = open(tools_md, encoding="utf-8").read()
+    models = tools[tools.find("\n## Models\n"):]
+    models = models[: models.find("\n## ", 1)]
+    lines = [l.split(":")[0].strip() for l in shape.group(1).split("\n") if l.strip() and not l.startswith("#")]
+    agents = re.findall(r"^\|[^|\n]*\|[^|\n]*\| `([a-z][a-z0-9-]*)` \|$", models, re.M)
+    missing = [f"角色线:{l}" for l in lines if l not in models]
+    # A row's role text left over after removing every current role line is a retired role. Rows with a parenthetical are OMP's own.
+    for cell in dict.fromkeys(re.findall(r"^\| ([^|(\n]+?) \| `", models, re.M)):
+        rest = cell
+        for l in sorted(lines, key=len, reverse=True):
+            rest = rest.replace(l, "")
+        if rest.strip(" ,"):
+            missing.append(f"退役角色线:{rest.strip(' ,')}")
+    all_names = [n for n in open(all_file, encoding="utf-8").read().split("\n") if n]
+    # name, role agent models, extensions, allowlist, ignore list: each profile's own effective values
+    for name, overrides, extensions, include, ignored in zip(*(iter(profiles),) * 5):
+        overrides, extensions, include, ignored = (json.loads(v) for v in (overrides, extensions, include, ignored))
+        # A profile that does not load this checkout has nothing to check; the default profile is always checked.
+        if name != "default" and not any(under(p, repo) for p in extensions):
+            continue
+        defined = overrides if isinstance(overrides, dict) else {}
+        unset = [a for a in agents if a not in defined]
+        if unset:
+            missing.append(f"没设模型[{name}]:{','.join(unset)}")
+        # The default allowlist is the one this run wrote. Another profile's effective allowlist, whether it inherited the default's
+        # (synced at launch, so it can lag until the next launch) or sets its own, must list every skill it does not ignore.
+        if name != "default" and include:
+            lacking = [n for n in all_names if not matches(n, ignored) and not matches(n, include)]
+            if lacking:
+                same = "（与更新前的默认档白名单相同，若是启动时同步来的，下次启动会补上）" if include == json.loads(before) else ""
+                missing.append(f"白名单缺[{name}]:{','.join(lacking)}{same}")
+    print(" ".join(missing))
+else:
+    sys.exit(f"unknown helper command: {cmd}")
+EOF
+}
+
+echo "== $(date '+%F %T')"
+branch="$(git -C "$REPO" symbolic-ref --short HEAD 2>/dev/null)"
+[ "$branch" = "$BRANCH" ] || fail "pstack 自动更新跳过：$REPO 不在 $BRANCH 分支（现在是 '${branch}'）"
+# When another window edited OMP's own files without committing, adopt and commit them first. Skip only when that fails (an upstream
+# file changed, or a change in the generated tree has no source file), and name those files.
+adopted="$(/usr/bin/python3 "$REPO/pstack/omp/bin/adopt-local-edits" --repo "$REPO" 2>&1)" ||
+	fail "pstack 自动更新跳过：$REPO 有没提交的改动，收不下来：${adopted}"
+[ -z "$adopted" ] || notify "pstack：${adopted}"
+git -C "$REPO" fetch --quiet origin main || { echo "fetch failed"; exit 1; }
+# Upstream paths everyday OMP uses: pstack itself, cursor-team-kit's deslop (the playbooks run it before commit), and the upstream
+# generator that building the OMP tree runs.
+paths=(pstack cursor-team-kit/skills/deslop scripts/generate-pstack-harness-trees.mjs)
+if [ -z "$(git -C "$REPO" rev-list -1 HEAD..origin/main -- "${paths[@]}")" ]; then
+	echo "up to date: pstack $(version "$REPO") at $(git -C "$REPO" log -1 --format=%h)"
+	exit 0
+fi
+
+before="$(git -C "$REPO" rev-parse HEAD)" || fail "读不到 $REPO 的当前提交"
+old="$(version "$REPO")"
+git -C "$REPO" log --oneline "HEAD..origin/main" -- "${paths[@]}"
+git -C "$REPO" worktree add --quiet --detach "$tree" "$before" || fail "建临时工作树失败，pstack 停在 ${old}"
+git -C "$tree" merge --quiet -m "Merge remote-tracking branch 'origin/main' into $BRANCH" origin/main ||
+	fail "上游合并冲突，pstack 停在 ${old}，等人处理：$(git -C "$tree" diff --name-only --diff-filter=U | tr '\n' ' ')"
+node "$tree/pstack/omp/bin/generate-omp-tree.mjs" >"$work/generate.txt" 2>&1 ||
+	fail "合并后生成 OMP 树失败，pstack 停在 ${old}，等人处理：$(grep -m3 FAIL "$work/generate.txt" | tr '\n' ' ')"
+if [ -n "$(git -C "$tree" status --porcelain -- harness/pstack-omp)" ]; then
+	{ git -C "$tree" add -A harness/pstack-omp && git -C "$tree" commit --quiet -m "omp: 按合并后的上游重新生成 harness/pstack-omp"; } ||
+		fail "重新生成的 OMP 树没提交上，pstack 停在 ${old}"
+fi
+merged="$(git -C "$tree" rev-parse HEAD)" || fail "读不到合并结果，pstack 停在 ${old}"
+/usr/bin/python3 "$tree/pstack/omp/bin/pstack-check" content --repo "$tree" --no-fetch >"$work/content.txt" 2>&1 ||
+	fail "合并后上游文件或 OMP 树对不上，pstack 停在 ${old}，等人处理：$(tail -3 "$work/content.txt" | tr '\n' ' ')"
+
+include="$(setting skills.includeSkills)" && ignored="$(setting skills.ignoredSkills)" &&
+	dirs="$(setting skills.customDirectories)" && extensions="$(setting extensions)" ||
+	fail "omp config get 读不出技能设置，pstack 停在 ${old}"
+missing="$(helper plan "$include" "$ignored" "$dirs" "$extensions" "$tree/harness/pstack-omp/skills:$tree/cursor-team-kit/skills/deslop" "$REPO" "$tree" "$work" 2>&1)" ||
+	fail "算不出上游新技能，pstack 停在 ${old}：${missing}"
+(cd "$work" && printf '{"id":"c","type":"get_available_commands"}\n' |
+	/usr/bin/perl -e 'alarm 120; exec @ARGV' omp --profile=default --mode rpc --config "$work/overlay.yml" --session-dir "$work/session" >"$work/rpc.jsonl" 2>"$work/omp.err") ||
+	{ tail -5 "$work/omp.err"; fail "合并后的 pstack 让 OMP 没能正常起停，停在 ${old}"; }
+problems="$(helper check "$work/wanted" "$work/rpc.jsonl" "$work/omp.err" "$tree" 2>&1)" ||
+	{ tail -5 "$work/omp.err"; fail "合并后 OMP 加载不全 pstack，停在 ${old}，等人处理：${problems}"; }
+
+# Publish: fast-forward only if the everyday branch was untouched during verification. Otherwise skip and try next time.
+[ "$(git -C "$REPO" symbolic-ref --short HEAD 2>/dev/null)" = "$BRANCH" ] &&
+	[ "$(git -C "$REPO" rev-parse HEAD)" = "$before" ] &&
+	[ -z "$(git -C "$REPO" status --porcelain)" ] ||
+	fail "验证期间 $REPO 有改动，这次不发布，pstack 停在 ${old}"
+git -C "$REPO" merge --quiet --ff-only "$merged" || fail "快进到 ${merged:0:7} 失败，pstack 停在 ${old}"
+new="$(version "$REPO")"
+
+# Re-read the allowlist before writing. Empty means every skill is visible and nothing needs adding (also when it was emptied during
+# verification), so never write it as only the new skills.
+if [ -n "$missing" ]; then
+	current="$(setting skills.includeSkills)" || fail "pstack 已更新到 ${new}，但读不出 includeSkills，新技能没加：${missing}"
+	[ "$current" != "[]" ] || missing=""
+fi
+if [ -n "$missing" ]; then
+	agent_dir="$(cd "$work" && omp --profile=default config path)" &&
+		mkdir -p "$agent_dir/backups" &&
+		cp -p "$agent_dir/config.yml" "$agent_dir/backups/config.yml.bak-$(date +%Y%m%d%H%M%S)-pstack-update" &&
+		# shellcheck disable=SC2086 # skill names have no spaces, so word splitting is intended
+		listed="$(helper extend "$current" $missing)" &&
+		(cd "$work" && omp --profile=default config set skills.includeSkills "$listed" >/dev/null) &&
+		[ "$(setting skills.includeSkills)" = "$listed" ] ||
+		fail "pstack 已更新到 ${new}，但新技能没写进 includeSkills（已发布的不回滚），日常 OMP 看不到：${missing}"
+fi
+# One entry per profile: name, role agent models, extensions, allowlist, ignore list. An unreadable profile is named in the notice.
+prof_args=()
+unread=""
+for p in $("$REPO/pstack/omp/bin/omp-profiles" || echo default); do
+	if o="$(setting task.agentModelOverrides "$p")" && x="$(setting extensions "$p")" && i="$(setting skills.includeSkills "$p")" && g="$(setting skills.ignoredSkills "$p")"; then
+		prof_args+=("$p" "$o" "$x" "$i" "$g")
+	else
+		unread="${unread}读不出配置档 ${p} 的设置 "
+	fi
+done
+roles="$(helper roles "$REPO/pstack/skills/setup-pstack/SKILL.md" "$REPO/pstack/docs/harness/omp.md" "$work/wanted-all" "$include" "$REPO" ${prof_args[@]+"${prof_args[@]}"} 2>&1)" || roles="查不了：${roles}"
+[ -z "$unread" ] || roles="${roles:+$roles }${unread% }"
+zh="$(grep -E '^中文简介(缺|多余)：' "$work/generate.txt" | tr '\n' ' ')"
+notify "pstack ${old} → ${new}（${merged:0:7}）${missing:+；白名单新加：${missing}}${roles:+；角色没对上：${roles}}${zh:+；${zh}}"

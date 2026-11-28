@@ -1,0 +1,29 @@
+#!/usr/bin/python3
+"""Print the OMP profiles whose config the pstack scripts check, one name per line.
+
+`default` always comes first. Every other name is a directory under ~/.omp/profiles that has agent/config.yml; backup and odd
+directories without one are skipped.
+PSTACK_PROFILES (comma or space separated names) replaces the discovery; tests use it to stay on a chosen profile.
+PI_CODING_AGENT_DIR is deliberately not consulted: OMP sets it itself inside a named-profile session, so it says nothing about
+which profiles exist.
+Shared by update-pstack and pstack-check.
+"""
+import os
+import re
+import sys
+from pathlib import Path
+
+
+def profiles():
+    forced = [n for n in re.split(r"[,\s]+", os.environ.get("PSTACK_PROFILES", "")) if n]
+    if forced:
+        return list(dict.fromkeys(forced))
+    names = ["default"]
+    root = Path.home() / ".omp/profiles"
+    if root.is_dir():
+        names += sorted(p.name for p in root.iterdir() if not p.name.startswith(".") and (p / "agent/config.yml").is_file())
+    return names
+
+
+if __name__ == "__main__":
+    sys.stdout.write("".join(f"{name}\n" for name in profiles()))

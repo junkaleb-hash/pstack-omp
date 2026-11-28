@@ -1,0 +1,11 @@
+{"type":"title","v":1,"title":"Demo task","source":"auto","updatedAt":"2026-01-01T00:00:00.000Z","pad":"          "}
+{"type":"session","version":3,"id":"00000000-0000-0000-0000-000000000001","timestamp":"2026-01-01T00:00:00.000Z","cwd":"/work/demo/worktrees/feat"}
+{"type":"thinking_level_change","level":"high"}
+{"type":"model_change","model":"model-a"}
+{"type":"message","message":{"role":"user","content":[{"type":"text","text":"Do the task."}]}}
+{"type":"message","message":{"role":"assistant","stopReason":"toolUse","content":[{"type":"thinking","thinking":"..."},{"type":"toolCall","name":"bash"}]}}
+{"type":"custom","customType":"tool_execution_start","data":{"toolName":"bash"}}
+{"type":"message","message":{"role":"toolResult","content":[{"type":"text","text":"ok"}]}}
+{"type":"message","message":{"role":"assistant","stopReason":"stop","content":[{"type":"text","text":"All done."}]}}
+{"type":"model_usage","tokens":123}
+{"type":"title_change","title":"Demo task done"}

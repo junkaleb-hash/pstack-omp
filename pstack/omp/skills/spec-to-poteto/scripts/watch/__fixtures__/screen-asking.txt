@@ -1,0 +1,9 @@
+  I need one decision before I continue.
+
+  38s · 9.1k tok · $0.0412 this turn
+
+  Which database should the demo use?
+  ● SQLite
+    Postgres
+  Waiting for your answer…
+  ↑/↓ to move · Enter to select · Esc to cancel

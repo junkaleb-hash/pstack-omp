@@ -1,0 +1,287 @@
+#!/usr/bin/python3
+"""pstack-check：OMP 上这份 pstack fork 对不对，只看两件事。
+
+  pstack-check content [--repo 目录] [--no-fetch]
+      上游文件（pstack/、cursor-team-kit 的 deslop、上游的生成脚本和它生成的 Claude Code 那一份）和上游逐字节一致，
+      OMP 只加 pstack/omp/ 和适配说明 pstack/docs/harness/omp.md；生成的 harness/pstack-omp 是最新的。
+      顺带列出还没合进来的上游提交。不花钱；自动更新（update-pstack）合并后也跑它。
+  pstack-check load [--profile 名字]...
+      对每个 OMP 配置档（默认：default 加 ~/.omp/profiles 下有 agent/config.yml 的全部；--profile 可重复，只检点名的）各检一遍：
+      OMP 看得到 harness/pstack-omp 的全部技能、deslop 和 /poteto-mode，而且看到的就是这一份（描述对得上，没被同名旧副本盖住）；
+      适配说明 Models 表里的每个角色代理都在这个配置档的 /agents 里设了模型，而且模型能回话。每个模型只发一句话。
+      配置的 extensions 既不指向这份 pstack（脚本所在的树）、也不指向日常目录 ~/.omp/agent/pstack-pure 的配置档不检（SKIP）；比较前路径一律取 realpath，
+      所以软链路径和真身是同一份。这份 pstack 的扩展在 OMP 里加载出错（RPC 起动时 stderr 的 Failed to load extension）也算不过。
+      任何一个配置档不过，整体退出码非零；一个配置档都没真正检查（全 SKIP）也非零，写“未验证”。
+      PSTACK_PROFILES=名字,名字 只检这几个（见 omp-profiles），测试用。
+
+检的是脚本所在的这一份：在日常目录里跑就检日常；在别的工作树或任意克隆里跑，load 把 OMP 指到那份树，切换前就能验。
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures as cf
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+DAILY = Path.home() / ".omp/agent/pstack-pure"
+# Drop the profile selection a named-profile session leaves in the environment (every omp call also names its profile).
+for _key in ("OMP_PROFILE", "PI_PROFILE"):
+    os.environ.pop(_key, None)
+if os.environ.get("PI_CODING_AGENT_DIR", "").startswith(str(Path.home() / ".omp/profiles") + os.sep):
+    del os.environ["PI_CODING_AGENT_DIR"]
+TREE = ROOT / "harness/pstack-omp"
+# Paths that follow upstream byte for byte when merging; everything OMP adds lives in OWN.
+UPSTREAM = ["pstack", "cursor-team-kit/skills/deslop", "scripts/generate-pstack-harness-trees.mjs", "harness/pstack"]
+OWN = ["pstack/omp", "pstack/docs/harness/omp.md"]
+# All pstack skills (the generated tree), plus the cursor-team-kit deslop the playbooks name; the rest of cursor-team-kit is neither checked out nor loaded.
+SKILLS = [TREE / "skills", ROOT / "cursor-team-kit/skills/deslop"]
+
+
+def run(cmd, cwd=None, timeout=None, check=True, stdin=None):
+    p = subprocess.run([str(c) for c in cmd], cwd=cwd, input=stdin, capture_output=True, text=True, timeout=timeout)
+    if check and p.returncode != 0:
+        sys.exit(f"{' '.join(map(str, cmd))} 失败：{(p.stderr or p.stdout).strip()[-400:]}")
+    return p
+
+
+def git(repo, *args, check=True):
+    return run(["git", "-C", repo, *args], check=check).stdout
+
+
+def frontmatter(text):
+    m = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    return m.group(1) if m else ""
+
+
+def field(front, key):
+    m = re.search(rf"^{key}:[ \t]*(.*)$", front, re.M)
+    if not m:
+        return None
+    value = m.group(1).strip()
+    if value in (">", ">-", "|", "|-"):
+        folded = []
+        for line in front[m.end():].split("\n")[1:]:
+            if not line.startswith((" ", "\t")):
+                break
+            folded.append(line.strip())
+        value = " ".join(folded)
+    if len(value) > 1 and value[0] == value[-1] == '"':
+        try:
+            return json.loads(value)  # YAML double-quoted escapes (\", \\) match JSON's
+        except ValueError:
+            pass
+    return value.strip("'\"")
+
+
+def squash(text):
+    return " ".join(text.split())
+
+
+def omp_cmd(profile, *args):
+    """The omp command line. Always names the profile, default included: an explicit --profile=default ignores an OMP_PROFILE or
+    PI_CODING_AGENT_DIR inherited from a named-profile session, so the default profile is never mistaken for that one."""
+    return ["omp", f"--profile={profile}", *args]
+
+
+def omp_setting(key, cwd, profile="default"):
+    return json.loads(run([*omp_cmd(profile, "config", "get", key, "--json")], cwd=cwd).stdout).get("value")
+
+
+def discover_profiles():
+    return run([Path(__file__).resolve().with_name("omp-profiles")]).stdout.split()
+
+
+def real(path):
+    return os.path.realpath(os.path.expanduser(str(path)))
+
+
+def ours(path):
+    """True when a configured path lies in this tree or in the everyday directory, compared by realpath (the config may name the symlink)."""
+    path = real(path)
+    return any(path == t or path.startswith(t + os.sep) for t in (real(ROOT), real(DAILY)))
+
+
+def foreign(path):
+    return not ours(path)
+
+
+def extension_errors(stderr):
+    """RPC mode logs an extension that fails to load as 'Failed to load extension <path>: <error>' on stderr and carries on.
+    Only this pstack's own extensions count; a broken unrelated extension is not this check's business."""
+    roots = {str(ROOT), real(ROOT), str(DAILY), real(DAILY)}
+    return [l.strip() for l in stderr.split("\n") if re.match(r"Failed to (load|bind) extension", l) and any(r in l for r in roots)]
+
+
+def table_agents():
+    """The OMP agent column of the adapter's Models table: one role agent per row."""
+    text = (ROOT / "pstack/docs/harness/omp.md").read_text(encoding="utf-8")
+    models = text[text.find("\n## Models\n"):]
+    models = models[: models.find("\n## ", 1)]
+    return re.findall(r"^\|[^|\n]*\|[^|\n]*\| `([a-z][a-z0-9-]*)` \|$", models, re.M)
+
+
+def candidate_settings(cwd, profile):
+    """When run from a worktree other than the everyday directory: drop this repo's skill directories and extensions from the
+    profile's config and put this tree's in their place (its skills dir, the deslop directory, the tree itself for extension and agents).
+    The old layout (pstack/skills, pstack/omp) goes too, so it works before and after the switch. Skill directories are listed
+    separately because the user's config turns off Agent Plugins skill discovery, so OMP never reads skills from an extension root."""
+    if ROOT == DAILY.resolve():
+        return None
+    dirs = [p for p in omp_setting("skills.customDirectories", cwd, profile) or [] if foreign(p)] + [str(TREE / "skills"), str(ROOT / "cursor-team-kit/skills")]
+    extensions = [p for p in omp_setting("extensions", cwd, profile) or [] if foreign(p)] + [str(TREE)]
+    return {"extensions": extensions, "skills": {"customDirectories": dirs}}
+
+
+def content(args):
+    repo = Path(args.repo).resolve() if args.repo else ROOT
+    if not args.no_fetch:
+        git(repo, "fetch", "--quiet", "origin", "main")
+    base = git(repo, "merge-base", "HEAD", "origin/main").strip()
+    changed = [l for l in git(repo, "diff", "--name-status", "--no-renames", base, "HEAD", "--", *UPSTREAM, *(f":(exclude){p}" for p in OWN)).split("\n") if l]
+    behind = [l for l in git(repo, "log", "--oneline", "HEAD..origin/main", "--", *UPSTREAM).split("\n") if l]
+    node = shutil.which("node") or sys.exit("content 要 node 跑生成脚本")
+    tree = run([node, repo / "pstack/omp/bin/generate-omp-tree.mjs", "--check"], cwd=repo, check=False)
+
+    print(f"上游基线 {base[:7]}，检查 {repo}")
+    print(f"和上游不一样的上游文件：{len(changed)} 个（应为 0）")
+    for item in changed:
+        print(f"  不该改  {item}")
+    print("OMP 树：" + (tree.stdout + tree.stderr).strip().replace("\n", "\n  "))
+    print(f"还没合进来的上游提交：{len(behind)}" + ("（watch-upstream 每 2 小时自动检查并拉起适配）" if behind else ""))
+    for item in behind:
+        print(f"  {item}")
+    ok = not changed and tree.returncode == 0
+    print("content: " + ("PASS" if ok else "FAIL"))
+    return 0 if ok else 1
+
+
+def probe(model, cwd, profile):
+    try:
+        p = run(omp_cmd(profile, "-p", "--no-session", "--model", model, "Reply with exactly: OK"), cwd=cwd, timeout=180, check=False)
+    except subprocess.TimeoutExpired:
+        return False, "180 秒没回"
+    text = (p.stdout.strip() or p.stderr.strip()).replace("\n", " ")
+    return p.returncode == 0 and "OK" in p.stdout, text[-120:]
+
+
+def check_profile(profile, work):
+    """Check one profile, print the result, return the list of problems. None means the profile does not load this pstack, so it is skipped."""
+    if not any(ours(p) for p in omp_setting("extensions", work, profile) or []):
+        print(f"配置的 extensions 没指向这份 pstack（{ROOT}）或日常目录（{DAILY}），不检")
+        return None
+    cmd = omp_cmd(profile, "--mode", "rpc", "--session-dir", work / "session")
+    layer = candidate_settings(work, profile)
+    if layer:
+        (work / "overlay.yml").write_text(json.dumps(layer, indent=1), encoding="utf-8")
+        cmd += ["--config", work / "overlay.yml"]
+    rpc = run(cmd, cwd=work, timeout=150, stdin='{"id":"c","type":"get_available_commands"}\n', check=False)
+    out = rpc.stdout
+    commands = None
+    for line in out.split("\n"):
+        try:
+            frame = json.loads(line)
+        except ValueError:
+            continue
+        if frame.get("id") == "c" and frame.get("success"):
+            commands = {c["name"]: c.get("description") or "" for c in frame["data"]["commands"]}
+    if commands is None:
+        sys.exit("OMP 没有回答 get_available_commands")
+
+    problems, wanted = [], {}
+    for skills in SKILLS:
+        if not skills.is_dir():
+            problems.append(f"没检出 {skills.relative_to(ROOT)}")
+            continue
+        for skill in [skills / "SKILL.md"] if (skills / "SKILL.md").is_file() else sorted(skills.glob("*/SKILL.md")):
+            front = frontmatter(skill.read_text(encoding="utf-8"))
+            wanted[field(front, "name") or skill.parent.name] = field(front, "description") or ""
+    for name, description in wanted.items():
+        seen = commands.get(f"skill:{name}")
+        if seen is None:
+            problems.append(f"看不到技能 {name}")
+        elif squash(seen)[:80] != squash(description)[:80]:
+            problems.append(f"技能 {name} 加载的不是这一份（描述对不上，被同名的别的副本盖住了）")
+    if "poteto-mode" not in commands:
+        problems.append("没有 /poteto-mode 命令")
+    print(f"技能：这一份有 {len(wanted)} 个（pstack 加 deslop），{'全部' if not problems else '不是全部'}由 OMP 从这一份加载，/poteto-mode {'在' if 'poteto-mode' in commands else '不在'}")
+    problems += [f"扩展加载出错：{l}" for l in extension_errors(rpc.stderr)]
+    for item in problems:
+        print(f"  问题  {item}")
+
+    overrides = omp_setting("task.agentModelOverrides", work, profile) or {}
+    required = table_agents()
+    others = [a for a in (field(frontmatter(f.read_text(encoding="utf-8")), "name") for f in sorted((TREE / "agents").glob("*.md"))) if a not in required]
+    agents = required + others
+    models = sorted({overrides[a] for a in agents if overrides.get(a)})
+    with cf.ThreadPoolExecutor(max(1, len(models))) as pool:
+        answers = dict(zip(models, pool.map(lambda m: probe(m, work, profile), models)))
+    print(f"角色代理：Models 表 {len(required)} 个，另有 {len(others)} 个辅助代理；/agents 里设了模型的 {sum(1 for a in agents if overrides.get(a))} 个，用到 {len(models)} 个模型")
+    for agent in agents:
+        model = overrides.get(agent)
+        if not model:
+            if agent in required:
+                print(f"  {agent:26} 没设模型（Models 表里的角色，要在 /agents 配）")
+                problems.append(f"{agent} 没设模型")
+            else:
+                print(f"  {agent:26} 没设，跟派它的会话")
+            continue
+        ok, text = answers[model]
+        print(f"  {agent:26} {model:42} {'回话 OK' if ok else '不通：' + text}")
+        if not ok:
+            problems.append(f"{agent} 的模型 {model} 不通")
+    return problems
+
+
+def load(args):
+    found = discover_profiles()
+    unknown = [p for p in args.profile or [] if p not in found]
+    if unknown:
+        sys.exit(f"没有这个配置档：{' '.join(unknown)}（有：{' '.join(found)}）")
+    verdicts = {}
+    for profile in dict.fromkeys(args.profile or found):
+        print(f"== 配置档 {profile}")
+        work = Path(tempfile.mkdtemp(prefix="pstack-check-load-"))
+        try:
+            problems = check_profile(profile, work)
+        except SystemExit as e:
+            problems = [str(e.code)]
+            print(f"  问题  {e.code}")
+        except subprocess.TimeoutExpired as e:
+            problems = [f"{e.cmd[0]} 超时"]
+            print(f"  问题  {problems[0]}")
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        verdicts[profile] = "SKIP" if problems is None else "FAIL" if problems else "PASS"
+        print(f"配置档 {profile}: {verdicts[profile]}" + (f"（{'；'.join(problems)}）" if problems else ""))
+    summary = " ".join(f"{p}={v}" for p, v in verdicts.items())
+    if "FAIL" in verdicts.values():
+        print(f"load: FAIL  {summary}")
+        return 1
+    if "PASS" not in verdicts.values():
+        print(f"load: 未验证  {summary}（没有任何配置档的 extensions 指向这份 pstack，什么都没检）")
+        return 1
+    print(f"load: PASS  {summary}")
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="pstack-check", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("content")
+    c.add_argument("--repo")
+    c.add_argument("--no-fetch", action="store_true")
+    l = sub.add_parser("load")
+    l.add_argument("--profile", action="append", help="只检这个配置档，可重复；默认检全部")
+    args = parser.parse_args()
+    sys.exit({"content": content, "load": load}[args.cmd](args))
+
+
+if __name__ == "__main__":
+    main()

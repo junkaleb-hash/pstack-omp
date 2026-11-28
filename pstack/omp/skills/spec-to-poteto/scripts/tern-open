@@ -1,0 +1,59 @@
+#!/bin/bash
+# Open a new tab in the current Tern session, verify the command is alive, and print its pane ID.
+# Combines split, move, rename, and --surfaces verification in one script.
+#
+# Usage: tern-open --name <tab-name> --cwd <abs-path> [--expect <text>] [--wait <seconds>] -- <cmd> <args...>
+#   --expect  text that must appear in the captured screen; if omitted, requires non-empty screen
+#   --wait    timeout in seconds (default 40)
+# Success: prints new block ID on stdout, exits 0. Failure: prints reason + last screen on stderr, exits 1;
+# if the block was already created, still prints its ID on stdout so callers can close it.
+set -u
+
+name="" cwd="" expect="" wait=40
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--name) name="$2"; shift 2 ;;
+		--cwd) cwd="$2"; shift 2 ;;
+		--expect) expect="$2"; shift 2 ;;
+		--wait) wait="$2"; shift 2 ;;
+		--) shift; break ;;
+		*) echo "tern-open: unknown flag $1" >&2; exit 2 ;;
+	esac
+done
+
+[ -n "${TERN_PANE:-}" ] || { echo "tern-open: not inside Tern (TERN_PANE is empty)" >&2; exit 1; }
+[ -n "$name" ] && [ -n "$cwd" ] && [ $# -gt 0 ] || { echo "tern-open: --name, --cwd and a command after -- are required" >&2; exit 2; }
+case "$cwd" in /*) ;; *) echo "tern-open: --cwd must be an absolute path: $cwd" >&2; exit 2 ;; esac
+[ -d "$cwd" ] || { echo "tern-open: directory does not exist: $cwd" >&2; exit 1; }
+
+s=$(tern split "$TERN_PANE" right --cwd "$cwd" -- "$@") || { echo "tern-open: tern split failed" >&2; exit 1; }
+tern move "$s" new-tab >/dev/null || { echo "$s"; echo "tern-open: moving to a new tab failed (block ${s})" >&2; exit 1; }
+tern rename "$s" "$name" >/dev/null || echo "tern-open: rename failed, continuing with the liveness check (block ${s})" >&2
+
+screen=""
+deadline=$((SECONDS + wait))
+sleep 0.15
+while [ $SECONDS -lt $deadline ]; do
+	if ! tern ls --json | grep -q "\"id\": $s,"; then
+		echo "$s"
+		echo "tern-open: the tab is gone; the program may have exited at startup (block ${s})" >&2
+		exit 1
+	fi
+	# Fullscreen apps such as omp render on the surface layer; --surfaces is required to read them.
+	screen=$(tern capture "$s" --surfaces)
+	if printf '%s' "$screen" | grep -q -E 'command not found|No such file or directory'; then
+		break
+	fi
+	if [ -n "$(printf '%s' "$screen" | tr -d '[:space:]')" ]; then
+		if [ -z "$expect" ] || printf '%s' "$screen" | grep -qF -- "$expect"; then
+			echo "$s"
+			exit 0
+		fi
+	fi
+	sleep 0.2
+done
+
+echo "$s"
+echo "tern-open: liveness check failed (block ${s}, tab ${name}). Last screen:" >&2
+printf '%s\n' "$screen" | grep -v '^[[:space:]]*$' | tail -15 >&2
+exit 1
