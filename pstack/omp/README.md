@@ -81,13 +81,13 @@ Requirements: **OMP 19.2.1+**, **Bun**, and **git**. *(macOS launchd is only nee
 
 Follow Option A without `ignoredSkills` to unlock three extras built around real-world pstack friction points:
 
-1. **`poteto-grill` — nail down the spec before burning a long run**
+1. **`poteto-grill` — nail down the spec before burning a long run**<br>
    pstack's playbooks go deep and run long. Starting from a vague idea invites hallucinations and wasted turns—especially for non-engineers or half-formed ideas. `/skill:poteto-grill <idea>` interviews your idea and aligns it with Lauren's workflow before `/poteto-mode` starts, while a fixed read-only critic (`poteto-grill-critic`) checks the brief against your verbatim words before handoff.
 
-2. **`spec-to-poteto` — auto worktree, watchdog, cleanup, and remote-bot friendly**
+2. **`spec-to-poteto` — auto worktree, watchdog, cleanup, and remote-bot friendly**<br>
    Hands a confirmed brief to an isolated git worktree and Tern tab running `/poteto-mode`, attaches a zero-token background watchdog, and wakes your main pane on completion or questions so you can merge, close the tab, and clean up. Fully CLI-driven, so external bots can also trigger and monitor runs remotely.
 
-3. **`jev-omp` — companion OMP plugin for automatic model routing and quota balance**
+3. **`jev-omp` — companion OMP plugin for automatic model routing and quota balance**<br>
    A separate, standalone OMP plugin ([**junkaleb-hash/jev-omp**](https://github.com/junkaleb-hash/jev-omp)) that works with any OMP agent. On every subagent spawn, TypeSafe's Jev classifier reads the task brief, routes it to the right model pool (frontend, backend, vision, lightweight text, etc.), and balances burn rate across subscriptions.
    - **Production numbers:** Across its first 2 days (**149** routed spawns), it spread work across **11 models from 3 providers** with **0** classifier errors, **918 ms** median latency, and **~$0.00008** per spawn (~$0.012 total).
 
