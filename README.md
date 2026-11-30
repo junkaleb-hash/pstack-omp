@@ -84,8 +84,8 @@ Follow Option A without `ignoredSkills` to unlock three extras built around real
 1. **`poteto-grill` — nail down the spec before burning a long run**<br>
    pstack's playbooks go deep and run long. Starting from a vague idea invites hallucinations and wasted turns—especially for non-engineers or half-formed ideas. `/skill:poteto-grill <idea>` interviews your idea and aligns it with Lauren's workflow before `/poteto-mode` starts, while a fixed read-only critic (`poteto-grill-critic`) checks the brief against your verbatim words before handoff.
 
-2. **`spec-to-poteto` — auto worktree, watchdog, cleanup, and remote-bot friendly**<br>
-   Hands a confirmed brief to an isolated git worktree and Tern tab running `/poteto-mode`, attaches a zero-token background watchdog, and wakes your main pane on completion or questions so you can merge, close the tab, and clean up. Fully CLI-driven, so external bots can also trigger and monitor runs remotely.
+2. **`spec-to-poteto` — auto worktree, watchdog, and verification; merge and cleanup wait for you (remote-bot friendly)**<br>
+   Hands a confirmed brief to an isolated git worktree and Tern tab running `/poteto-mode`, attaches a zero-token background watchdog, and wakes your main pane when the run finishes or asks a question. On a finished run the main pane verifies and reports; it merges, closes the tab, and removes the worktree only after you say `回收` or `可以合并`. Fully CLI-driven, so external bots can also trigger and monitor runs remotely.
 
 3. **`jev-omp` — companion OMP plugin for automatic model routing and quota balance**<br>
    A separate, standalone OMP plugin ([**junkaleb-hash/jev-omp**](https://github.com/junkaleb-hash/jev-omp)) that works with any OMP agent. On every subagent spawn, TypeSafe's Jev classifier reads the task brief, routes it to the right model pool (frontend, backend, vision, lightweight text, etc.), and balances burn rate across subscriptions.

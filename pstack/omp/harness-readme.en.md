@@ -86,23 +86,26 @@ pstack workflows are thorough and long-running—starting from a fuzzy idea invi
 
 ## Bundled Optional Skill: spec-to-poteto
 
-Included in this repository outside upstream pstack (source in `pstack/omp/skills/spec-to-poteto/`); requires the Tern terminal. Runs a confirmed brief inside a dedicated git worktree (`worktrees/<name>`) and Tern tab running `/poteto-mode`, backed by a zero-token watchdog for auto-wake, recycle, and reopen—also handy for triggering and monitoring runs from external bots via CLI.
+Included in this repository outside upstream pstack (source in `pstack/omp/skills/spec-to-poteto/`); requires the Tern terminal. Runs a confirmed brief inside a dedicated git worktree (`worktrees/<name>`) and Tern tab running `/poteto-mode`, backed by a zero-token watchdog for auto-wake, verification, and reopen; merging into the base branch waits for you to say `可以合并`. Also handy for triggering and monitoring runs from external bots via CLI.
 
 | Command | Action |
 |---|---|
 | `/skill:spec-to-poteto <abs path> [extra notes]` | Create worktree, sync local rule files, open Tern tab running `/poteto-mode`, attach zero-token watchdog |
-| `/skill:spec-to-poteto 回收 [name]` | Verify completion, merge into the recorded base branch, stop watchdog, close tab, remove worktree |
+| `/skill:spec-to-poteto 核验 [name]` | Check the finished window, its commits, and its evidence, report, and stop without merging |
+| `/skill:spec-to-poteto 回收 [name]` (or `可以合并`) | Only after you say so: merge into the recorded base branch, stop watchdog, close tab, remove worktree |
 | `/skill:spec-to-poteto 重开 [name]` | Exit OMP in that tab and `--resume` the same session (for reloading updated extensions or unsticking UI) |
 
-Omitting `[name]` on recycle or reopen lists active worktrees with branch, status, and commits ahead so you can pick one.
+Omitting `[name]` on verify, recycle, or reopen lists active worktrees with branch, status, and commits ahead so you can pick one.
 
-1. **Open:** Derives the task name from the brief filename, ensures `/worktrees/` is gitignored, records the base branch (`branch.<name>.poteto-base`), syncs local excluded/`skip-worktree` rule files, opens a Tern tab with the matching OMP profile launcher to send `/poteto-mode`, and attaches a detached zero-token watchdog (`<git-common-dir>/poteto-watch/<name>.{pid,log}`). Commits stay local by default for recycle, with screenshots/recordings saved to `<name>-artifacts/` beside the brief (pushing/opening a PR or MR only when requested). Pass `--no-watch` to disable the watchdog.
+1. **Open:** Derives the task name from the brief filename, ensures `/worktrees/` is gitignored, records the base branch (`branch.<name>.poteto-base`), syncs local excluded/`skip-worktree` rule files, opens a Tern tab with the matching OMP profile launcher to send `/poteto-mode` (layering `~/.omp/agent/exec-window.yml` with `--config` when it exists, for settings meant only for execution windows), and attaches a detached zero-token watchdog (`<git-common-dir>/poteto-watch/<name>.{pid,log}`). When the worker finishes, the watchdog wakes the main pane to verify; when it asks a question or exits, it wakes the main pane to tell you. Commits stay local by default for recycle, with screenshots/recordings saved to `<name>-artifacts/` beside the brief (pushing/opening a PR or MR only when requested). Pass `--no-watch` to disable the watchdog.
 
-2. **Recycle:** Checks that the tab is idle, every done criterion is verified with evidence, and the worktree is clean with no stray large files; copies any artifacts left in the worktree to `<name>-artifacts/`, merges per the recorded base branch and repo rules, then stops the watchdog, closes the tab, and removes the worktree.
+2. **Verify:** Checks that the tab is idle, every done criterion is verified with evidence, and the work is committed with no stray large files; lists the commits, the diff stat, and the proof, then stops and waits for you to say `可以合并`. It never merges or closes anything.
 
-3. **Reopen:** Confirms idle, stops the old watchdog, sends `/exit`, relaunches with `--resume` using the same profile launcher, and reattaches the watchdog.
+3. **Recycle** (only on your `回收` or `可以合并`): Re-checks idle and done, removes the synced rule files, copies any artifacts left in the worktree to `<name>-artifacts/`, merges per the recorded base branch and repo rules, then stops the watchdog, closes the tab, and removes the worktree. Subagents merging back into the window's own branch are not gated.
 
-4. If upstream ever adds a skill named `spec-to-poteto`, the generator fails loudly instead of silently overwriting it.
+4. **Reopen:** Confirms idle, stops the old watchdog, sends `/exit`, relaunches with `--resume` using the same profile launcher, and reattaches the watchdog.
+
+5. If upstream ever adds a skill named `spec-to-poteto`, the generator fails loudly instead of silently overwriting it.
 
 ## Updating & Maintainer Auto-Sync (Optional, macOS)
 

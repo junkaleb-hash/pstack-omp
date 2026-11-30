@@ -36,7 +36,7 @@
     "setup-pstack": "Detect available models via `omp models` and configure all 18 role agents in `task.agentModelOverrides` (the `/agents` settings in `config.yml`).",
     "how": "Explain how code works: subsystem architecture, runtime flow, and placement/layering via one read-only subagent. Manual only (`poteto-mode` stopped auto-routing to `how` in 0.15.41; still used by `pstack-teach` and optionally `poteto-grill`). Use `why` for motivation.",
     "poteto-grill": "Bundled extension (not upstream pstack). Clarifies a rough idea through five modules (Goal, Done criteria, Evidence, Clues, Constraints), checks for drift with `poteto-grill-critic`, and writes a ready-to-run execution brief for `/poteto-mode`.",
-    "spec-to-poteto": "Bundled extension (not upstream pstack; requires Tern). Launches a confirmed brief in an isolated git worktree and Tern tab running `/poteto-mode`, attaches a zero-token watchdog, and handles automatic recycle, merge, cleanup, and reopen.",
+    "spec-to-poteto": "Bundled extension (not upstream pstack; requires Tern). Launches a confirmed brief in an isolated git worktree and Tern tab running `/poteto-mode`, attaches a zero-token watchdog that wakes the main pane to verify the finished work, merges and cleans up only when you say so, and can reopen the tab.",
     "tdd": "Write a failing test first, then fix. Renamed to `/skill:pstack-tdd` in OMP so Matt Pocock's `tdd` keeps the bare name.",
     "teach": "Explain a body of work plainly by running `how` and `why` and weaving both into one explanation. Renamed to `/skill:pstack-teach` in OMP so Matt Pocock's `teach` keeps the bare name.",
     "typescript-best-practices": "TypeScript conventions. Auto-loaded for `.ts`/`.tsx` in Cursor; invoke explicitly in OMP."

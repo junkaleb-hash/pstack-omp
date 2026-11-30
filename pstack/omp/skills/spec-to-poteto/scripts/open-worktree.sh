@@ -1,6 +1,6 @@
 #!/bin/bash
 # Open a worktree, sync local-only rules, launch a new Tern tab with OMP running <instruction>,
-# and attach a detached zero-token watchdog to wake the main pane for automatic recycle on completion.
+# and attach a detached zero-token watchdog to wake the main pane to verify the work on completion (merging waits for the user).
 # Usage: open-worktree.sh --name <slug> --label <tab-label> [--profile <name>] [--no-watch]
 #   [--main-pane <id>] [--watch-poll <sec>] [--watch-confirm <n>] [--watch-settle <sec>] -- <instruction>
 set -euo pipefail
@@ -93,14 +93,18 @@ fi
 started_at=$(date +%s)
 omp_bin=$(command -v omp)
 tern_open="$script_dir/tern-open"
-if [ "$profile" = "default" ]; then
-	pane=$(bash "$tern_open" --name "$label" --cwd "$wt" --expect "omp" -- /bin/zsh -lc '"$0" "$1"; exec /bin/zsh -l' "$omp_bin" "$instruction")
-else
-	# Any other profile runs `omp --profile=<name>`; its sync-config.ts (when present) runs first.
+omp_args=()
+[ "$profile" = "default" ] || omp_args+=(--profile="$profile")
+# Execution windows load this overlay when it exists, e.g. to re-enable rules the main config disables.
+exec_config="$HOME/.omp/agent/exec-window.yml"
+if [ -f "$exec_config" ]; then omp_args+=(--config "$exec_config"); else exec_config="none"; fi
+omp_args+=("$instruction")
+# A non-default profile runs its sync-config.ts (when present) before OMP starts.
+sync_config=""
+if [ "$profile" != "default" ] && [ -f "$HOME/.omp/profiles/$profile/sync-config.ts" ]; then
 	sync_config="$HOME/.omp/profiles/$profile/sync-config.ts"
-	[ -f "$sync_config" ] || sync_config=""
-	pane=$(bash "$tern_open" --name "$label" --cwd "$wt" --expect "omp" -- /bin/zsh -lc 'if [ -n "$3" ]; then bun "$3" && "$0" --profile="$2" "$1"; else "$0" --profile="$2" "$1"; fi; exec /bin/zsh -l' "$omp_bin" "$instruction" "$profile" "$sync_config")
 fi
+pane=$(bash "$tern_open" --name "$label" --cwd "$wt" --expect "omp" -- /bin/zsh -lc 'sync=$1; shift; if [ -z "$sync" ] || bun "$sync"; then "$@"; fi; exec /bin/zsh -l' zsh "$sync_config" "$omp_bin" "${omp_args[@]}")
 
 watch_pid="disabled"
 watch_log="none"
@@ -124,5 +128,5 @@ if [ "$watch" -eq 1 ] && [ -n "$main_pane" ]; then
 	watch_log=$(printf '%s\n' "$watch_out" | awk -F= '$1=="WATCH_LOG"{print $2}')
 fi
 
-printf 'PANE=%s\nWORKTREE=%s\nBRANCH=%s\nBASE=%s\nHEAD=%s\nSYNCED=%s\nMAIN_PANE=%s\nWATCH_PID=%s\nWATCH_LOG=%s\n' \
-	"$pane" "$wt" "$name" "${base:-HEAD}" "$(git rev-parse --short HEAD)" "${synced[*]:-none}" "${main_pane:-none}" "$watch_pid" "$watch_log"
+printf 'PANE=%s\nWORKTREE=%s\nBRANCH=%s\nBASE=%s\nHEAD=%s\nSYNCED=%s\nEXEC_CONFIG=%s\nMAIN_PANE=%s\nWATCH_PID=%s\nWATCH_LOG=%s\n' \
+	"$pane" "$wt" "$name" "${base:-HEAD}" "$(git rev-parse --short HEAD)" "${synced[*]:-none}" "$exec_config" "${main_pane:-none}" "$watch_pid" "$watch_log"

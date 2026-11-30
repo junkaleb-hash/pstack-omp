@@ -33,6 +33,15 @@ const EDITS = [
   ["Claude Code adapter has no row for", "OMP adapter has no row for"],
 ];
 
+// Keep Playwright-first guidance out of the OMP tree. Fail unless each line matches exactly once so upstream rewrites cannot restore it unnoticed.
+const TREE_EDITS = [
+  [
+    "skills/create-verification-skill/SKILL.md",
+    "- **Drive:** how can an agent interact with it programmatically? Existing harnesses first — Playwright/Cypress specs, expect scripts, PTY helpers, curl-able endpoints, a debug port. Only then pick a generic recipe: browser/CDP for web and Electron, a tmux/PTY harness for CLI/TUI, plain HTTP for services.",
+    "- **Drive:** how can an agent interact with it programmatically? In OMP, drive web UIs with the `browser` eval global (Electron through its debug port as `app`), desktop apps with `computer`, CLI/TUI with a PTY or Tern tab, and services with plain HTTP. Reuse the repo's expect scripts, PTY helpers, and curl-able endpoints. Existing Playwright specs, and any Cypress or other specs that drive a browser or desktop, are reference only: read them for the pages, controls, and assertions they cover, and never run them to drive the app.",
+  ],
+];
+
 // OMP identifies a skill by its frontmatter name and the command is skill:<name>, so the name is always the directory name.
 // These two get a prefix because the user's own skills of the same name (Matt Pocock's tdd and teach) hold the bare names; the adapter states both.
 const RENAMED = { tdd: "pstack-tdd", teach: "pstack-teach" };
@@ -109,6 +118,17 @@ function render() {
     return { output: run.stdout.trim(), files: new Map(walk(tree).map((path) => [relative(tree, path), file(path)])) };
   } finally {
     rmSync(work, { recursive: true, force: true });
+  }
+}
+
+function applyTreeEdits(files) {
+  for (const [path, from, to] of TREE_EDITS) {
+    const entry = files.get(path);
+    const source = entry?.bytes.toString("utf8") ?? "";
+    const line = new RegExp(`^${from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "gm");
+    const count = source.match(line)?.length ?? 0;
+    if (count !== 1) fail(`upstream changed ${path}: expected one matching line, found ${count}. Update TREE_EDITS in ${COMMAND}.`);
+    files.set(path, text(source.replace(line, () => to), entry.executable));
   }
 }
 
@@ -372,6 +392,7 @@ function addOmp(files) {
 const rendered = render();
 if (!rendered) fail(`upstream generator failed for OMP. A missing row goes in pstack/${ADAPTER}.`);
 const { output, files } = rendered;
+applyTreeEdits(files);
 renameSkills(files);
 const notes = addOmp(files);
 for (const note of notes) console.log(note);

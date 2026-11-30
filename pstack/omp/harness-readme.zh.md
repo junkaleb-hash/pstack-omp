@@ -86,23 +86,26 @@ pstack 的流程又深又长，想法还模糊时直接开工，AI 很容易自�
 
 ## 扩展附带技能（可选）：spec-to-poteto
 
-本技能为仓库附带，不属于原版 pstack（源文件在 `pstack/omp/skills/spec-to-poteto/`），依赖 Tern 终端。把确认好的执行文档丢进独立 git worktree（`worktrees/<名字>`）和新的 Tern 标签页里跑 `/poteto-mode`，配合零 token 看守脚本实现自动唤醒、回收和重开，也很方便外部 bot 通过 CLI 远程触发和监控。
+本技能为仓库附带，不属于原版 pstack（源文件在 `pstack/omp/skills/spec-to-poteto/`），依赖 Tern 终端。把确认好的执行文档丢进独立 git worktree（`worktrees/<名字>`）和新的 Tern 标签页里跑 `/poteto-mode`，配合零 token 看守脚本实现自动唤醒、核验和重开；合进集成分支只等你说「可以合并」。也很方便外部 bot 通过 CLI 远程触发和监控。
 
 | 命令 | 作用 |
 |---|---|
 | `/skill:spec-to-poteto <结论的绝对路径> [补充的话]` | 建 worktree、同步本地规则、开新 Tern 标签发 `/poteto-mode` 并挂零 token 监控 |
-| `/skill:spec-to-poteto 回收 [名字]` | 验收通过后按记录的集成分支合并，停看守、关标签并删 worktree |
+| `/skill:spec-to-poteto 核验 [名字]` | 核对窗口做完没有、改动和证据，汇报后停下，不合并 |
+| `/skill:spec-to-poteto 回收 [名字]`（或 `可以合并`） | 你说了才做：按记录的集成分支合并，停看守、关标签并删 worktree |
 | `/skill:spec-to-poteto 重开 [名字]` | 在同一标签里退出 OMP 并 `--resume` 接回原会话，用于加载新扩展或恢复界面 |
 
-回收和重开省略名字时，会按 `git worktree list` 列出每个 worktree 的分支、状态和提交数供你选择。
+核验、回收和重开省略名字时，会按 `git worktree list` 列出每个 worktree 的分支、状态和提交数供你选择。
 
-1. **开窗**：取文档文件名作任务名，确保 `/worktrees/` 已被忽略，记录集成分支（`branch.<name>.poteto-base`），同步本地排除/`skip-worktree` 规则文件进新 worktree，用与当前窗口一致的启动器开标签发出 `/poteto-mode` 指令，同时挂起脱离会话的零 token 看守脚本（PID 和日志在 `<git-common-dir>/poteto-watch/<name>.{pid,log}`）。默认本地提交待回收、截图录屏存到文档旁的 `<名字>-artifacts/`（明确要求开 PR/MR 时才推送建单）。工作窗口完成、停在问答框或退出时，看守等主窗口空闲自动唤醒回收；加 `--no-watch` 可关监控。
+1. **开窗**：取文档文件名作任务名，确保 `/worktrees/` 已被忽略，记录集成分支（`branch.<name>.poteto-base`），同步本地排除/`skip-worktree` 规则文件进新 worktree，用与当前窗口一致的启动器开标签发出 `/poteto-mode` 指令（`~/.omp/agent/exec-window.yml` 存在时以 `--config` 叠加给工作窗口，只想在执行窗口生效的设置写在这里），同时挂起脱离会话的零 token 看守脚本（PID 和日志在 `<git-common-dir>/poteto-watch/<name>.{pid,log}`）。默认本地提交待回收、截图录屏存到文档旁的 `<名字>-artifacts/`（明确要求开 PR/MR 时才推送建单）。工作窗口完成时，看守等主窗口空闲自动唤醒它核验；停在问答框或退出时唤醒它转告你。加 `--no-watch` 可关监控。
 
-2. **回收**：确认窗口空闲、验收通过、工作树干净且无大文件混入；如产物落在了工作树里则先拷到 `<名字>-artifacts/`，再按记录的集成分支和仓库规则合并，最后停看守、关标签、删 worktree。
+2. **核验**：确认窗口空闲、验收通过、改动都已提交且无大文件混入，列出提交、改动范围和证据后停下，等你说「可以合并」；不合并、不关标签。
 
-3. **重开**：确认空闲后停旧看守，发 `/exit`，再用同一启动器加 `--resume` 接回并重挂看守。
+3. **回收**（你说「回收」或「可以合并」才做）：再确认一次空闲和验收，清掉同步进去的规则文件；如产物落在了工作树里则先拷到 `<名字>-artifacts/`，再按记录的集成分支和仓库规则合并，最后停看守、关标签、删 worktree。窗口里子代理并回窗口自己的分支不受这道门限制。
 
-4. 上游若新增同名技能 `spec-to-poteto`，生成脚本会直接报错，不会静默覆盖。
+4. **重开**：确认空闲后停旧看守，发 `/exit`，再用同一启动器加 `--resume` 接回并重挂看守。
+
+5. 上游若新增同名技能 `spec-to-poteto`，生成脚本会直接报错，不会静默覆盖。
 
 ## 更新与维护者自动同步（可选，macOS）
 

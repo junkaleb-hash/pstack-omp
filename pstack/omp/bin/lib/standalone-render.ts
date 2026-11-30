@@ -22,7 +22,7 @@ export const STANDALONE_GITIGNORE = [
 /** Relative link and asset rewrites from pstack/omp/README*.md to the standalone repository root. */
 const ROOT_LINK_REWRITES: ReadonlyArray<readonly [string, string]> = [
 	["](../docs/harness/omp.md)", "](pstack/docs/harness/omp.md)"],
-	["](bin/generate-omp-tree.mjs)", "](pstack/omp/bin/generate-omp-tree.mjs)"],
+	["](bin/", "](pstack/omp/bin/"],
 	["](../../harness/pstack-omp/", "](harness/pstack-omp/"],
 	["](../LICENSE)", "](pstack/LICENSE)"],
 	["](assets/", "](pstack/omp/assets/"],

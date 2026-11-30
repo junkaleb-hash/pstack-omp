@@ -94,11 +94,21 @@ Automations, Bugbot, Cursor cloud agents, and Cursor Projects have no OMP equiva
 | Bugbot, "agentic security review" comments | Skip the Bugbot triage steps. When a playbook wants an independent review in their place, spawn `poteto-independent-reviewer` asynchronously in the background (non-blocking for uncoupled `todo` steps; triage its findings when delivered and spawn a fresh fix task if needed). |
 | Cursor's pull request tool | `gh`, the playbooks' default forge. `pr://<N>` reads a pull request. |
 | `cursor-team-kit` `deslop` | `skill://deslop` |
-| `cursor-team-kit` `control-ui` | The `browser` eval global (drives the user's signed-in Chrome through the OMP Browser Relay extension, or `app: "auto"` for Tern PiP) for browser surfaces. Native desktop GUI control has no built-in eval helper here; verify via app-specific MCP tools, CLI/AppleScript, or report the visual limit. |
+| `cursor-team-kit` `control-ui` | Web UIs: the `browser` eval global (the user's signed-in Chrome through the OMP Browser Relay extension, or `app: "auto"` for a throwaway browser when the user's login is not needed). Electron: `browser` on its debug port (`app: "http://127.0.0.1:<port>"`), or `computer`. Native desktop UIs: the `computer` eval global (AX tree, window screenshots, input to the window). See Browser and desktop control below. |
 | `cursor-team-kit` `control-cli` | `bash` with a pty, or a Tern tab the user can watch: `s=$("<pstack>/skills/spec-to-poteto/scripts/tern-open" --name <tab> --cwd <abs dir> [--expect <text>] -- <cmd…>)` (exit 0 means it runs), then `tern capture "$s" --surfaces`, `tern send "$s" text '…'` with `tern send "$s" keys enter`, and `tern close "$s"`. |
 | Cursor's built-in `create-skill` | The `create-skill` skill (`skill://create-skill`). |
 | Cursor's built-in babysit, `drive` | Not present. Run the playbook's own steps with `gh`. |
 | Custom Mode, Option+Enter or Alt+Enter, Use as Mode, the Agents Window | `/poteto-mode`. It stays on for the session until `/poteto-mode off`. |
+
+## Browser and desktop control
+
+In OMP, an agent drives a browser only with the `browser` eval global and a desktop only with the `computer` eval global.
+
+- When a pstack skill names Playwright or Cypress specs, a browser/CDP recipe, or any other browser or desktop control tool, do that step with `browser` or `computer`.
+- A project's existing Playwright tests are reference only: read them for the pages, controls, and assertions they cover, never run them, and drive the page yourself with `browser`. The same goes for Cypress and any other test framework that opens a browser or drives a desktop. Tests that drive neither (unit tests, plain HTTP tests) run as usual. A verify skill that `create-verification-skill` generates says the same in its Drive section.
+- Never use Playwright (`playwright-cli`, the Playwright MCP, a Playwright script you write), Orca's `tab` or `computer` control commands (other Orca commands such as worktree, bot, and orchestration are fine), or AppleScript, `osascript`, or System Events. Running tests is no way around this: never start Playwright tests yourself (`playwright test`, `pnpm exec playwright …`, a project script that calls it) to drive a page. To see what a page does, operate it with `browser`.
+- Leave a project's tests and code as they are: do not migrate, delete, or edit its Playwright dependencies, config, or specs. Tests the user runs himself are not affected.
+- When `browser` or `computer` cannot do a control step, stop that step and report what is missing; never switch to another tool for it. Work that does not depend on that step goes on.
 
 ## Reply overrides (OMP)
 
