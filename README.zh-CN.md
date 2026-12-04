@@ -32,7 +32,7 @@ Cursor 的 `Task` 每次派子代理都能指定模型，pstack 正依赖这一�
 
 | 内容 | 作用 |
 |---|---|
-| `poteto-grill` | 把一个还没成形的想法，问成五段式的执行文档（目标、什么算完成、证据、线索、限制）。源自 Matt Pocock 的 grilling 技能。 |
+| `poteto-grill` | 把一个还没成形的想法，问成一份全是人话的执行文档（目标、什么算完成和给你看的证据、线索、限制）。源自 Matt Pocock 的 grilling 技能。 |
 | `poteto-grill-critic` | `poteto-grill` 里固定的一个挑刺席：对照你的原话，查文档有没有漏掉、改掉或多加的内容。 |
 | `spec-to-poteto` | 把确认好的文档放进独立的 git worktree 和 Tern 标签页，用 `/poteto-mode` 执行。一个不耗 token 的看守进程在任务完成或提问时唤醒你的主窗口；任务完成时主窗口只核验并汇报，等你说「回收」或「可以合并」后才合并、关标签、清理 worktree。 |
 | `poteto-independent-reviewer` | 代替 Cursor 的 Bugbot，OMP 上没有 Bugbot。由一个没写这段代码的代理只读审已经做完的 diff 或分支，交回结构化结论和问题清单，每条带 P0–P3 优先级、把握程度、文件和行号。 |

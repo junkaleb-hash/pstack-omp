@@ -2,7 +2,7 @@
 
 1. Take the document's absolute path from the argument; without one, take the conclusion confirmed in this conversation. `<name>` is its file name without `.md`, or its folder's name when the file is `spec.md`. Tab label: the first heading up to `：` or `:`, or a 2 to 4 character Chinese label you state.
 2. Compose `<instruction>` from three parts:
-   - `/poteto-mode <absolute path> 在当前窗口、当前分支按这份文档做：逐条实测 D 并给出 E（截图、录屏存到文档旁边的 <name>-artifacts/），严守 C。`
+   - `/poteto-mode <absolute path> 在当前窗口、当前分支按这份文档做：「什么算完成」逐条实测并交出文档写明的证据（截图、录屏存到文档旁边的 <name>-artifacts/），严守「限制」。`
    - `不开 PR、不推送远端：本地提交，等主窗口回收。` When the user asked for a PR/MR or passed `pr` / `mr`, use `最后按仓库规则推送分支并向 <base> 创建 MR/PR。` instead, with `<base>` the main checkout's current branch.
    - The user's extra words, verbatim.
 

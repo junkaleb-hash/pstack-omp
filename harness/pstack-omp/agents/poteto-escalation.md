@@ -2,7 +2,6 @@
 name: poteto-escalation
 description: "pstack 失败升级席：按原版失败升级规则，同一项验收被原执行角色连续两次修不过、主窗口验过前提后接手，能改代码；模型在 /agents 里配。"
 is_background: true
-spawns: "*"
 ---
 
 # Poteto subagent

@@ -20,7 +20,7 @@ pstack skills use Cursor names. In OMP, read this file once per session, then ma
 
 | Cursor | OMP |
 | --- | --- |
-| `subagent_type` | `agent` on the `task` item. Use the role's agent from Models. A spawn with no role uses a plain agent: `poteto-agent` for helpers, as poteto-mode's Subagents section says; `poteto-task` or `poteto-readonly` only where a skill names `generalPurpose`. This holds for every spawn in a `/poteto-mode` run, at either layer: a delegate's own helpers, chores like translating comments included, go to `poteto-agent`. Never use the host's own `task`, `scout`, or `reviewer` agents there: they carry OMP's generic prompt instead of the pstack delegate block, so the helper loses this adapter and the poteto-mode path. |
+| `subagent_type` | `agent` on the `task` item. Use the role's agent from Models. A spawn with no role uses a plain agent: `poteto-agent` for helpers, as poteto-mode's Subagents section says; `poteto-task` or `poteto-readonly` only where a skill names `generalPurpose`. Never use the host's own `task`, `scout`, or `reviewer` agents for a pstack spawn: they carry OMP's generic prompt instead of the pstack delegate block, so the helper loses this adapter and the poteto-mode path. |
 | `subagent_type: generalPurpose` | `agent: "poteto-task"`, or the role's agent. |
 | `poteto-agent`, `comment-sicko` | The role's agent (Models) for a playbook delegate whose job falls under a role line, plain `poteto-agent` otherwise. `agent: "comment-sicko"`. |
 | `readonly: true` | `agent: "poteto-explorer"` in `how` (manual `/skill:how`, `/skill:pstack-teach`, or `poteto-grill` research; `poteto-mode` and `why` no longer spawn it), `agent: "poteto-readonly"` otherwise, or the role's read-only agent. None of them have `edit` or `write`. |
@@ -33,7 +33,7 @@ pstack skills use Cursor names. In OMP, read this file once per session, then ma
 | `file_attachments` | List the paths in the brief. |
 | `model`, a reasoning level, fast or standard speed | Not `task` fields. The agent carries its model (Models), so skip the per-spawn level and speed choice. |
 | `tools` on a spawn | A `task` item's `tools` names eval-defined tools only. Do not use it to restrict a subagent. |
-| Nesting depth | Two layers (`task.maxRecursionDepth: 2`). A subagent you spawn may spawn its own, on the agents the `subagent_type` row names, and those get no `task` tool. |
+| Nesting depth | One layer. The chat that receives `/poteto-mode` owns every spawn, as upstream's `poteto-agent` says, so pstack's delegates have no `spawns` and no `task` tool. A delegate whose brief is too big for one agent says so in its report, and that chat splits the work. The one exception is `poteto-independent-reviewer`, which may start `poteto-readonly` helpers. |
 
 ## Models
 
@@ -102,13 +102,13 @@ Automations, Bugbot, Cursor cloud agents, and Cursor Projects have no OMP equiva
 
 ## Browser and desktop control
 
-In OMP, an agent drives a browser only with the `browser` eval global and a desktop only with the `computer` eval global.
+In OMP, an agent drives a browser with the `browser` eval global and a desktop with the `computer` eval global. For a step those cannot do, it falls back to Orca's `tab` or `computer` commands and says what OMP lacked.
 
 - When a pstack skill names Playwright or Cypress specs, a browser/CDP recipe, or any other browser or desktop control tool, do that step with `browser` or `computer`.
 - A project's existing Playwright tests are reference only: read them for the pages, controls, and assertions they cover, never run them, and drive the page yourself with `browser`. The same goes for Cypress and any other test framework that opens a browser or drives a desktop. Tests that drive neither (unit tests, plain HTTP tests) run as usual. A verify skill that `create-verification-skill` generates says the same in its Drive section.
-- Never use Playwright (`playwright-cli`, the Playwright MCP, a Playwright script you write), Orca's `tab` or `computer` control commands (other Orca commands such as worktree, bot, and orchestration are fine), or AppleScript, `osascript`, or System Events. Running tests is no way around this: never start Playwright tests yourself (`playwright test`, `pnpm exec playwright …`, a project script that calls it) to drive a page. To see what a page does, operate it with `browser`.
+- Never use Playwright (`playwright-cli`, the Playwright MCP, a Playwright script you write), or AppleScript, `osascript`, or System Events. Running tests is no way around this: never start Playwright tests yourself (`playwright test`, `pnpm exec playwright …`, a project script that calls it) to drive a page. To see what a page does, operate it with `browser`.
 - Leave a project's tests and code as they are: do not migrate, delete, or edit its Playwright dependencies, config, or specs. Tests the user runs himself are not affected.
-- When `browser` or `computer` cannot do a control step, stop that step and report what is missing; never switch to another tool for it. Work that does not depend on that step goes on.
+- When `browser` or `computer` cannot do a control step, do it with Orca's `tab` or `computer` commands; if those cannot either, stop that step and report what is missing. Work that does not depend on that step goes on.
 
 ## Reply overrides (OMP)
 

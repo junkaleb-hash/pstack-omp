@@ -2,7 +2,6 @@
 name: poteto-perf-issue
 description: "pstack 原版「perf-issue」：按性能 playbook 测量、定位并修性能问题。"
 is_background: true
-spawns: "*"
 ---
 
 # Poteto subagent

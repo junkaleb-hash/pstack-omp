@@ -8,8 +8,8 @@ The upstream files bundled here come from the following projects and retain thei
 
 - Location: `pstack/` (excluding `pstack/omp/` and `pstack/docs/harness/omp.md`)
 - Upstream: <https://github.com/cursor/plugins/tree/main/pstack>
-- Synced version: `0.15.50`
-- Synced upstream commit: `eb55343ae3a4756eb49fee9367d1e870992414b4` (2026-12-01)
+- Synced version: `0.15.51`
+- Synced upstream commit: `aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb` (2026-12-04)
 - License: MIT, Copyright (c) 2026 Lauren Tan. Full license text is preserved at [`pstack/LICENSE`](pstack/LICENSE).
 
 All upstream `pstack` skills, playbooks, principles, and agent definitions are mirrored byte-for-byte without modification. `harness/pstack-omp/` is generated mechanically from those upstream files and the OMP adapter (`pstack/docs/harness/omp.md`) via `node pstack/omp/bin/generate-omp-tree.mjs`.
@@ -18,7 +18,7 @@ All upstream `pstack` skills, playbooks, principles, and agent definitions are m
 
 - Location: `cursor-team-kit/skills/deslop/`, `cursor-team-kit/LICENSE`, and `scripts/generate-pstack-harness-trees.mjs`
 - Upstream: <https://github.com/cursor/plugins>
-- Synced upstream commit: `eb55343ae3a4756eb49fee9367d1e870992414b4` (2026-12-01)
+- Synced upstream commit: `aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb` (2026-12-04)
 - License: MIT, Copyright (c) 2026 Cursor. Full license text is preserved at [`cursor-team-kit/LICENSE`](cursor-team-kit/LICENSE).
 
 `cursor-team-kit/skills/deslop/` is included because upstream `pstack` playbooks invoke the `deslop` skill before commits. `scripts/generate-pstack-harness-trees.mjs` is included so anyone can run `node pstack/omp/bin/generate-omp-tree.mjs` locally to reproduce and verify `harness/pstack-omp/`.

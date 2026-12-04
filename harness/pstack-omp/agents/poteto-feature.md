@@ -2,7 +2,6 @@
 name: poteto-feature
 description: "pstack 原版「feature, refactoring」：按 Feature playbook 写新功能、改行为、做重构。"
 is_background: true
-spawns: "*"
 ---
 
 # Poteto subagent

@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Reports which tagged version of the poteto-grill skill is in use and whether it changed since.
+#   poteto-grill-version                  print the version line (poteto-grill opens with it)
+#   poteto-grill-version restore [1.0]    put both skill copies back to that version (default: latest tag)
+# Versions are git tags `poteto-grill-<version>` in this repo; only Kaleb decides when a new one is cut.
+set -euo pipefail
+
+repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../.." && pwd)"
+paths=(pstack/omp/skills/poteto-grill harness/pstack-omp/skills/poteto-grill)
+g() { git -C "$repo" "$@"; }
+
+latest="$(g tag -l 'poteto-grill-*' --sort=-v:refname | head -n 1)"
+if [[ -z "$latest" ]]; then
+  echo "poteto-grill：还没有版本标签"
+  exit 1
+fi
+
+if [[ "${1:-}" == "restore" ]]; then
+  tag="poteto-grill-${2:-${latest#poteto-grill-}}"
+  g rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "没有这个版本：$tag" >&2; exit 1; }
+  (cd "$repo" && rm -rf "${paths[@]}" && git checkout "$tag" -- "${paths[@]}" && git add -A -- "${paths[@]}")
+  latest="$tag"
+fi
+
+version="${latest#poteto-grill-}"
+committed="$(g log --format='  %h %ad %an：%s' --date=format:'%m-%d %H:%M' "$latest"..HEAD -- "${paths[@]}")"
+uncommitted="$(g status --porcelain --untracked-files=all -- "${paths[@]}")"
+untracked="$(g ls-files --others --exclude-standard -- "${paths[@]}")"
+
+# Same content as the tag counts as that version, even when the matching state is not committed yet.
+if g diff --quiet "$latest" -- "${paths[@]}" && [[ -z "$untracked" ]]; then
+  if [[ -n "$uncommitted" ]]; then
+    echo "poteto-grill ${version}（内容已和 ${version} 一致，还没提交）"
+  else
+    echo "poteto-grill ${version}"
+  fi
+  exit 0
+fi
+
+echo "poteto-grill ${version} 之后被改过（没有打新版本）"
+[[ -n "$committed" ]] && echo "$committed"
+[[ -n "$uncommitted" ]] && echo "  未提交：" && echo "$uncommitted" | sed 's/^/    /'
+echo "  回到 ${version}：$repo/pstack/omp/bin/poteto-grill-version restore ${version}"

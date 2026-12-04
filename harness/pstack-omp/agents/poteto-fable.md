@@ -2,7 +2,6 @@
 name: poteto-fable
 description: "pstack 原版「Fable 5.2 例外」升级席：前一级升级席也连续两次修不过，或你点名用 Fable 时接手，能改代码。"
 is_background: true
-spawns: "*"
 ---
 
 # Poteto subagent

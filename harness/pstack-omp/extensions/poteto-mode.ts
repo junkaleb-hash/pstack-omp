@@ -161,8 +161,8 @@ export function createPotetoMode(paths: PstackPaths) {
 				: skill
 					? ["pstack_skill", [invoked, stale && STALE].filter(Boolean).join("\n\n")]
 					: ["pstack_delegate", `You are one of pstack's subagents. ${skillAt}`];
-			// OMP's own "# Delegation" section runs up to the next `# ` or `§ ` heading.
-			const base = event.systemPrompt.map((part) => part.replace(/(^|\n)# Delegation\n[\s\S]*?(?=\n# |\n§ |$)/, "$1"));
+			// OMP's own "# Delegation" section runs up to the next `# `, `§ `, or `⁂ ` heading.
+			const base = event.systemPrompt.map((part) => part.replace(/(^|\n)# Delegation\n[\s\S]*?(?=\n# |\n[§⁂] |$)/, "$1"));
 			const block = [
 				`<${tag}>`,
 				lead,

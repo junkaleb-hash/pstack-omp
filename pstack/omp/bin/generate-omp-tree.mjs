@@ -168,13 +168,6 @@ function renameSkills(files) {
   }
 }
 
-// An OMP subagent can only spawn the agents its frontmatter `spawns` lists; pstack's coding agents must be able to spawn their own helpers.
-function spawning(content, where) {
-  const { blocks, body } = split(content, where);
-  if (!blocks.some(([key]) => key === "spawns")) blocks.push(["spawns", 'spawns: "*"']);
-  return assemble(blocks, body);
-}
-
 function roles(adapter) {
   const start = adapter.indexOf("\n## Models\n");
   const table = start < 0 ? -1 : adapter.indexOf(HEADER, start);
@@ -354,7 +347,7 @@ function addOwnSkills(files) {
 
 function addOmp(files) {
   const poteto = files.get("agents/poteto-agent.md").bytes.toString("utf8");
-  files.set("agents/poteto-agent.md", text(described(spawning(poteto, "agents/poteto-agent.md"), "agents/poteto-agent.md", "poteto-agent")));
+  files.set("agents/poteto-agent.md", text(described(poteto, "agents/poteto-agent.md", "poteto-agent")));
   for (const agent of OWN_PLAIN) {
     const path = join(OMP, "agents", `${agent}.md`);
     files.set(`agents/${agent}.md`, text(described(readFileSync(path, "utf8"), path, agent)));

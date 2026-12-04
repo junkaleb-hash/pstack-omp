@@ -2,7 +2,6 @@
 name: poteto-hillclimb
 description: "pstack 原版「hillclimb」：围着一个指标反复改、测、留最好的结果（爬分）。"
 is_background: true
-spawns: "*"
 ---
 
 # Poteto subagent

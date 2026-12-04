@@ -9,9 +9,9 @@ Take `wt_branch` from the worktree, and `base` from `branch.<wt_branch>.poteto-b
 The watchdog runs this when the worker finishes; the user may run it too. It reads only: it never merges, cleans, or closes. A failed gate stops it and reports which one.
 
 1. **Idle.** The pane shows no `Working…`, `Running`, or `Thinking…`, and no open picker. OMP prints no prompt when idle; the turn footer `· <time> · <tok> · $<cost> this turn` means the turn finished. On `Waiting for your answer…`, relay the last `ask` call from the worktree's newest session `.jsonl` in `~/.omp/agent/sessions/` and stop.
-2. **Done.** The worker's final reply verifies every `D` with its `E` and leaves nothing unfinished or failing.
+2. **Done.** The worker's final reply verifies every done item in the document (`什么算完成`; `D` in older documents) with its proof (`证据`; `E`) and leaves nothing unfinished or failing.
 3. **Committed.** `git -C worktrees/<name> status --porcelain` lists nothing beyond the rule files the launch copied in (`.omp/RULES.md`, `AGENTS.md`, `CLAUDE.md`, `docs/agents/`). If `git diff --stat "$base..$wt_branch"` shows large binaries, `.artifacts/` dumps, or paths `AGENTS.md` forbids, report them.
-4. **Report and wait.** Each `D` with its `E` and where the proof is, `git log --oneline "$base..$wt_branch"`, `git diff --stat "$base..$wt_branch"`, and every gate that failed. End with: `回复「可以合并」我就合进 <base>、关标签并删工作树；要改就直接说。` Then stop. The window and worktree stay as they are until the user answers.
+4. **Report and wait.** Each done item in the document's own words with its proof and where the proof is, `git log --oneline "$base..$wt_branch"`, `git diff --stat "$base..$wt_branch"`, and every gate that failed. End with: `回复「可以合并」我就合进 <base>、关标签并删工作树；要改就直接说。` Then stop. The window and worktree stay as they are until the user answers.
 
 ## Recycle (`回收` / `可以合并`)
 

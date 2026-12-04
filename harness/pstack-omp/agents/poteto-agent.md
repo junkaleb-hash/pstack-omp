@@ -3,7 +3,6 @@ name: poteto-agent
 description: "pstack 原版 poteto-agent：/poteto-mode 的写代码帮手，只在活不属于任何角色时派；开工前先整份读 poteto-mode。"
 is_background: true
 model: claude-opus-5-5-xhigh-fast
-spawns: "*"
 ---
 
 # Poteto subagent

@@ -276,6 +276,21 @@ describe("before_agent_start", () => {
 		expect(result?.message).toBeUndefined();
 	});
 
+	test("coordinator: preserves ⁂ Workflow and § Workflow headers after # Delegation", async () => {
+		for (const divider of ["⁂ Workflow", "§ Workflow"]) {
+			const { main, fake } = setup({ branch: [modeOn, skillPrompt("poteto-mode", "/x")] });
+			const systemPrompt = [
+				`# Exploration\nkeep exploration\n\n# Delegation\nuse task\n## Delegation gates\ngate rules\n\n${divider}\n# 1. Before Editing\nkeep editing`,
+			];
+			const result = (await fake.emit("before_agent_start", main(), { systemPrompt })) as Turn | undefined;
+			const prompt = result?.systemPrompt.join("\n") ?? "";
+			expect(prompt).not.toContain("# Delegation");
+			expect(prompt).not.toContain("## Delegation gates");
+			expect(prompt).toContain("# Exploration\nkeep exploration");
+			expect(prompt).toContain(`${divider}\n# 1. Before Editing\nkeep editing`);
+		}
+	});
+
 	test("skill: a pstack skill attached outside poteto-mode gets the adapter", async () => {
 		const { main, turn, paths } = setup();
 		const ctx = main();

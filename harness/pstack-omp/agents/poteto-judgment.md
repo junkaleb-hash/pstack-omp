@@ -2,7 +2,6 @@
 name: poteto-judgment
 description: "pstack 原版「judgment and prose」：要拿主意或写文字的活，如文档、方案、PR 说明。"
 is_background: true
-spawns: "*"
 ---
 
 # Poteto subagent

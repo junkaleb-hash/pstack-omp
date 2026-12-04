@@ -65,7 +65,7 @@ Good everyday habits: `/skill:recall` + `/skill:sharpen` before starting, `/skil
 
 | Command | Summary |
 |---|---|
-| `/skill:poteto-grill` | Bundled extension (not upstream pstack). Clarifies a rough idea through five modules (Goal, Done criteria, Evidence, Clues, Constraints), checks for drift with `poteto-grill-critic`, and writes a ready-to-run execution brief for `/poteto-mode`. |
+| `/skill:poteto-grill` | Bundled extension (not upstream pstack). Clarifies a rough idea through five modules (Goal, Done criteria, Evidence, Clues, Constraints), checks for drift with `poteto-grill-critic`, and writes a plain-language opening brief for `/poteto-mode` that pairs each done item with the proof you will see. |
 | `/skill:spec-to-poteto` | Bundled extension (not upstream pstack; requires Tern). Launches a confirmed brief in an isolated git worktree and Tern tab running `/poteto-mode`, attaches a zero-token watchdog that wakes the main pane to verify the finished work, merges and cleans up only when you say so, and can reopen the tab. |
 | `/skill:sharpen` | Make a task deeper, not bigger, then rewrite the prompt. Use for /sharpen. |
 | `/skill:reframe` | Teach the expert words for what the operator is building, borrow words from neighboring fields that solved the same problem, then rewrite their description with them. Use for /reframe. |
@@ -114,6 +114,7 @@ Good everyday habits: `/skill:recall` + `/skill:sharpen` before starting, `/skil
 |---|---|
 | `/skill:reflect` | Mine the active transcript for durable learnings and route each to a concrete edit on an existing skill. Use when the user says reflect. |
 | `/skill:correct` | Find the mistakes agents keep repeating in this repo and make each one impossible. Try architecture first, then types, then a lint whose error names the fix, then a test, and write docs last. Prove each check fails on a real past mistake. Repeat this each time the operator corrects you. Use for /correct. |
+| `/skill:no-prose` | Audit unstructured agent-facing prose, replace enforceable rules with code, types, lints, and tests, and prune remaining text by blinded ablation. Use for /no-prose. |
 | `/skill:automate-me` | Use for "automate me", "create/update/refresh my -mode skill", "turn/capture my preferences or working style into a skill", or wanting agents to follow how the user works. Drafts or revises a personal -mode skill via create-skill + unslop, optionally pulling fresh evidence from recent transcripts. |
 
 ### Principles (auto-applied in poteto-mode, or invoke directly)
@@ -183,7 +184,7 @@ pstack workflows are thorough and long-running—starting from a fuzzy idea invi
 
 1. Run `/skill:poteto-grill <idea>` at the start or partway through a conversation.
 
-2. Walks five modules in order: Goal, Done criteria (`D`), Evidence (`E`), Clues, and Constraints (`C`). Forward facts are captured as they come up; later changes backtrack earlier modules. Modules already settled by prior messages or an architecture/multi-model deep dive roll straight through without rubber-stamp questions.
+2. Walks five modules in order: Goal, Done criteria, Evidence, Clues, and Constraints. Forward facts are captured as they come up; later changes backtrack earlier modules. Modules already settled by prior messages or an architecture/multi-model deep dive roll straight through without rubber-stamp questions.
 
 3. While the goal is still rough, it diverges first—offering angles, running quick lookups or small prototypes—before converging on one clear goal.
 
@@ -191,17 +192,17 @@ pstack workflows are thorough and long-running—starting from a fuzzy idea invi
 
 5. When you ask it to check something, it verifies directly against code and data rather than handing you guesses. If a local patch creates contradictions, it flags the contradiction and suggests pausing for architecture design.
 
-6. Evidence and clues already stated in chat are kept as-is. If no verification format was stated, it proposes 2–4 fitting kinds with a recommendation; clues stick strictly to user quotes and requested lookups (otherwise `没有` / none).
+6. Evidence and clues already stated in chat are kept as-is. If no verification format was stated, it proposes 2–4 fitting kinds with a recommendation. Every done item gets its own proof, and anything that cannot be proven this round is called out; clues stick strictly to facts you shared and lookups you requested (otherwise `没有` / none).
 
-7. You decide *what* (outcome, done bar, red lines); it decides *how* (implementation and tech choices, with a one-line reason you can overrule). Chat replies stay in plain language with inline SVG for UI and Mermaid for flows; the final execution brief keeps exact technical detail for `/poteto-mode`.
+7. You decide *what* (outcome, done bar, proof, red lines); *how* is left to `/poteto-mode`. `poteto-grill` neither asks you technical questions nor settles them in the brief, and only digs into one when the answer changes what you get, then tells you the outcome in plain words. Chat replies stay in plain language with inline SVG for UI and Mermaid for flows.
 
 8. Architecture design and multi-model deep dives run only when you ask for them:
    - Architecture runs upstream `architect` (escalating to `arena` when large or contested; inside `poteto-grill`, multiple candidates are scored and synthesized directly by the main session unless you ask for a separate judge).
    - Multi-model supports both "think it over" (the three read-only seats `poteto-reviewer-claude`, `poteto-reviewer-gpt`, `poteto-reviewer-gemini` respond independently and are shown separately) and "review" (all three hunt for flaws backed by code, data, or your quotes, without editing until you agree).
 
-9. Once all five modules are settled, it writes the brief to `local://<name>.md` and prints its absolute path, keeping the repo free of stray spec or ADR files.
+9. Once all five modules are settled, it writes the opening brief for `/poteto-mode` in plain language and your own words, with each done item followed by the proof you will see. Exact paths and version numbers live only in a closing clue-detail block that adds no requirements. The brief is saved to `local://<name>.md` with its absolute path printed, keeping the repo free of stray spec or ADR files.
 
-10. Before handoff, it archives your verbatim messages and runs `poteto-grill-critic` to catch dropped requirements, intent drift, or internal contradictions. Confirmation and launch are combined into one closing line: say yes and it immediately hands off to `spec-to-poteto` in an isolated worktree tab (unless you ask to run in the current window or open a PR/MR).
+10. Before handoff, it archives your verbatim messages and runs `poteto-grill-critic` to catch dropped requirements, intent drift, internal contradictions, or technical lines you could not read. It then shows you the brief itself, with confirmation and launch combined into one closing line: say yes and it immediately hands off to `spec-to-poteto` in an isolated worktree tab (unless you ask to run in the current window or open a PR/MR).
 
 11. If upstream ever adds a skill named `poteto-grill`, the generator fails loudly instead of silently overwriting it.
 

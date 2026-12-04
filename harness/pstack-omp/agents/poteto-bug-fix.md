@@ -2,7 +2,6 @@
 name: poteto-bug-fix
 description: "pstack 原版「bug-fix」：按 Bug-fix playbook 复现问题、找根因、修 bug。"
 is_background: true
-spawns: "*"
 ---
 
 # Poteto subagent
